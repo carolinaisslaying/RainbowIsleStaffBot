@@ -1,6 +1,6 @@
 import { Status, type Client } from "discord.js";
 import { cachedConfig, loadConfig, type StaffBotConfig } from "../config/guildConfig.js";
-import { everyHour, everyMinute, onJobFailure, schedule, startScheduler } from "./scheduler.js";
+import { everyFiveMinutes, everyHour, everyMinute, onJobFailure, schedule, startScheduler } from "./scheduler.js";
 import { jobAlertDue } from "../domain/adminAlerts.js";
 import { alertAdmins } from "../services/adminAlerts.js";
 import { deliverFortnightReminders } from "../services/fortnightReminderService.js";
@@ -16,6 +16,7 @@ import { recordOnlineMinute } from "../domain/uptime.js";
 import { nextWeekStart, weekStartFor, wallClockIn, zonedToUtc } from "../time/calendar.js";
 import { nextReminderAt } from "../domain/staffOfWeek.js";
 import { sendReminder, sendReminderIfDue } from "../services/sotwNotices.js";
+import { refreshShiftToolbars } from "../services/toolbarService.js";
 import { log } from "../log.js";
 
 /**
@@ -99,6 +100,12 @@ export async function registerJobs(client: Client): Promise<void> {
         const current = await loadConfig();
         await processLeaveTransitions(client, current, at);
         await closeLeaveOfRetired(client, current, at);
+    });
+
+    // The activity figure on an on-shift member's toolbar moves as they work,
+    // and nothing else announces it.
+    schedule("toolbar-refresh", everyFiveMinutes, async () => {
+        await refreshShiftToolbars(client);
     });
 
     // Recaps are held until each recipient's local 09:00, so this must tick

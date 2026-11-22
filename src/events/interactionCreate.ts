@@ -70,6 +70,7 @@ import { renderLeaderboard, type LeaderboardScope } from "../commands/leaderboar
 import { canonicaliseTimezone } from "../time/timezones.js";
 import { publicGuildName, staffGuildName } from "../discord/guildNames.js";
 import { cmd } from "../discord/commandMentions.js";
+import { refreshToolbarSoon } from "../services/toolbarService.js";
 import { log } from "../log.js";
 import { staffDisplayName } from "../discord/displayName.js";
 
@@ -198,6 +199,9 @@ export function registerInteractionHandler(client: Client): void {
             }
 
             await command.execute({ client, config, interaction, staff, member, tier });
+
+            // A new member's first command gives them a toolbar.
+            if (staff.active && !staff.toolbar) refreshToolbarSoon(client, staff._id);
         } catch (error) {
             log.error("Interaction handler failed", error);
             await failSafely(interaction);

@@ -16,6 +16,7 @@ import {
 import { listAllStaff, listRetiredStaff, retireStaff, returnStaff } from "../domain/staff.js";
 import { cancelLeave, endLeave } from "./leaveService.js";
 import { finishShift } from "./shiftService.js";
+import { refreshToolbarSoon, removeToolbar } from "./toolbarService.js";
 import { log } from "../log.js";
 
 /**
@@ -133,9 +134,15 @@ async function apply(
 ): Promise<void> {
     if (action.kind === "retire") {
         const retired = await retireStaff(staff._id, action.cause, now);
-        if (retired) await closeShift(client, config, retired, now);
+        if (retired) {
+            await closeShift(client, config, retired, now);
+            void removeToolbar(client, staff._id).catch((error) =>
+                log.error("Removing the toolbar of a retired member failed", error)
+            );
+        }
     } else if (action.kind === "return") {
         await returnStaff(staff, now);
+        refreshToolbarSoon(client, staff._id);
     }
 }
 

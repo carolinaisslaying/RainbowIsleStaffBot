@@ -8,6 +8,7 @@ import { ObjectId } from "mongodb";
 import type { StaffBotConfig } from "../config/guildConfig.js";
 import { decideExtension, decideLeave, findLeave } from "../domain/leave.js";
 import type { LeaveDoc } from "../db/types.js";
+import { refreshToolbarSoon } from "../services/toolbarService.js";
 import { reassessAfterLeaveChange } from "../services/leaveReassess.js";
 import { pingKey, resolvePing } from "../services/pings.js";
 import { ensureStaff, findStaffById } from "../domain/staff.js";
@@ -158,6 +159,7 @@ export async function handleLeaveButton(
         return;
     }
 
+    refreshToolbarSoon(client, leave.staffId);
     const subject = await findStaffById(leave.staffId);
 
     await audit(approved ? "leave.approve" : "leave.decline", {
@@ -243,6 +245,7 @@ async function decideExtensionFromCard(
         return;
     }
 
+    refreshToolbarSoon(client, leave.staffId);
     await audit(approved ? "leave.extensionApproved" : "leave.extensionDeclined", {
         actorId: interaction.user.id,
         targetStaffId: leave.staffId,

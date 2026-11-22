@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { everyFiveMinutes } from "../src/jobs/scheduler.js";
 import {
     MoveQueue,
     TOOLBAR_QUIET_MS,
@@ -126,5 +127,13 @@ describe("failure actions", () => {
         expect(editFailureAction(undefined)).toBe("keep");
         expect(sendFailureAction(50007)).toBe("forget");
         expect(sendFailureAction(10008)).toBe("keep");
+    });
+});
+
+describe("everyFiveMinutes", () => {
+    const at = (iso: string) => new Date(iso);
+    it("ticks on the five-minute boundary", () => {
+        expect(everyFiveMinutes(at("2026-11-23T01:02:10Z")).toISOString()).toBe("2026-11-23T01:05:00.000Z");
+        expect(everyFiveMinutes(at("2026-11-23T01:05:00Z")).toISOString()).toBe("2026-11-23T01:10:00.000Z");
     });
 });

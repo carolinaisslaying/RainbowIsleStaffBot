@@ -151,6 +151,11 @@ export function everyMinute(from: Date): Date {
     return new Date(Math.floor(from.getTime() / 60_000) * 60_000 + 60_000);
 }
 
+/** Next occurrence of a whole five-minute boundary. */
+export function everyFiveMinutes(from: Date): Date {
+    return new Date(Math.floor(from.getTime() / 300_000) * 300_000 + 300_000);
+}
+
 /** Next occurrence of the top of an hour. */
 export function everyHour(from: Date): Date {
     return new Date(Math.floor(from.getTime() / 3_600_000) * 3_600_000 + 3_600_000);

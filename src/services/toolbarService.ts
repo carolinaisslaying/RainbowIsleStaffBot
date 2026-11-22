@@ -235,6 +235,16 @@ export async function refreshToolbar(
     await queue.enqueue(key, () => guarded("Refreshing the toolbar", key, () => doRefresh(client, staffId, options.force ?? false)));
 }
 
+/**
+ * Fire and forget: for call sites where state changed and no DM was posted. It
+ * must never delay or fail the action it follows, so a rejection is logged here.
+ */
+export function refreshToolbarSoon(client: Client, staffId: ObjectId): void {
+    void refreshToolbar(client, staffId).catch((error) =>
+        log.error("Refreshing the toolbar after a change failed", error)
+    );
+}
+
 /** Delete the stored toolbar and send a fresh one beneath everything. */
 export async function moveToolbar(client: Client, staffId: ObjectId): Promise<void> {
     const key = staffId.toHexString();

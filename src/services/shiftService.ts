@@ -20,6 +20,7 @@ import { weekRingFor } from "../domain/carryOver.js";
 import { findStaffById } from "../domain/staff.js";
 import { noticeCard, ringCard, shiftSummaryCard, type RenderedMessage } from "../render/cards.js";
 import { audit } from "../domain/audit.js";
+import { refreshToolbarSoon } from "./toolbarService.js";
 import { log } from "../log.js";
 import { formatDuration, ts } from "../time/format.js";
 import { EMOJI } from "../render/emoji.js";
@@ -228,6 +229,8 @@ export async function beginShift(
         detail: { shiftId: shift._id.toHexString() }
     });
 
+    refreshToolbarSoon(client, staff._id);
+
     return {
         ok: true,
         card: await ringCardFor(staff, displayName, config, "### Shift started")
@@ -342,6 +345,8 @@ export async function finishShift(
             activityMinutes: closed.activityMinutes
         }
     });
+
+    refreshToolbarSoon(client, staff._id);
 
     const window = weekWindowFor(at, config);
     const stats = await currentWeekStats(staff._id, config, at);

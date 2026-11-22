@@ -21,6 +21,7 @@ import { respond, sendOptions } from "../discord/respond.js";
 import { ts } from "../time/format.js";
 import { cmd } from "../discord/commandMentions.js";
 import { COLOUR } from "../render/theme.js";
+import { refreshToolbarSoon } from "../services/toolbarService.js";
 import { log } from "../log.js";
 
 /**
@@ -170,6 +171,8 @@ async function commitRequest(
         draft.reason
     );
 
+    refreshToolbarSoon(client, draft.staffId);
+
     const channel = await staffChannel(client, config, config.leaveChannelId);
     if (!channel) {
         // The request is on record either way, but nobody can act on it, so say
@@ -242,6 +245,8 @@ async function commitExtension(
         );
         return;
     }
+
+    refreshToolbarSoon(client, leave.staffId);
 
     await audit("leave.extensionRequested", {
         actorId: draft.discordId,

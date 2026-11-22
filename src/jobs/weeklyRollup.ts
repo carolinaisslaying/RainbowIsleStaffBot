@@ -18,6 +18,8 @@ import { postTeamRecap } from "../services/teamRecapService.js";
 import { postLeaderboardLog } from "../services/leaderboardLogService.js";
 import { handoffOnBoot, runHandoffSafely } from "../services/sotwHandoff.js";
 import { runRetirementSweep } from "../services/retirementService.js";
+import { refreshToolbar } from "../services/toolbarService.js";
+import { listActiveStaff } from "../domain/staff.js";
 import { log } from "../log.js";
 
 /**
@@ -66,14 +68,29 @@ export async function closeWeek(
         log.error("Leaderboard log failed to post", error);
     }
 
-    const fortnightIndex = closingFortnightIndex(closing, config);
-    if (fortnightIndex === null) {
-        log.info("Week does not complete a fortnight; no assessment run.");
-        return;
+    try {
+        const fortnightIndex = closingFortnightIndex(closing, config);
+        if (fortnightIndex === null) {
+            log.info("Week does not complete a fortnight; no assessment run.");
+        } else {
+            log.info(`Week completes fortnight ${fortnightIndex}; assessing.`);
+            await runFortnightAssessment(client, config, fortnightIndex);
+        }
+    } finally {
+        // Last of all: a new week changes every ring on every toolbar.
+        await refreshAllToolbars(client);
     }
+}
 
-    log.info(`Week completes fortnight ${fortnightIndex}; assessing.`);
-    await runFortnightAssessment(client, config, fortnightIndex);
+async function refreshAllToolbars(client: Client): Promise<void> {
+    try {
+        const staff = await listActiveStaff();
+        for (const member of staff) {
+            await refreshToolbar(client, member._id);
+        }
+    } catch (error) {
+        log.error("Refreshing the toolbars at week close failed", error);
+    }
 }
 
 /**

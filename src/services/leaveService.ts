@@ -29,6 +29,7 @@ import {
 } from "../render/cards.js";
 import { leaveHistory } from "../render/leaveHistory.js";
 import { leaveTermsText } from "../render/leaveTerms.js";
+import { refreshToolbarSoon } from "./toolbarService.js";
 import { log } from "../log.js";
 import { formatDays, labelDate, ts } from "../time/format.js";
 import { EMOJI } from "../render/emoji.js";
@@ -109,6 +110,7 @@ export async function activateLeave(
         log.warn(`Leave ${leave._id.toHexString()} was cancelled while activating; roles put back`);
         return;
     }
+    refreshToolbarSoon(client, staff._id);
     await audit("leave.activate", {
         targetStaffId: staff._id,
         detail: { leaveId: leave._id.toHexString(), removedRoles: removed }
@@ -366,6 +368,7 @@ export async function endLeave(
         endedEarlyBy: earlyBy,
         endedEarlyReason: earlyReason
     };
+    refreshToolbarSoon(client, staff._id);
     await audit("leave.end", {
         actorId: endedBy.kind === "executive" ? endedBy.discordId : staff.discordId,
         targetStaffId: staff._id,
@@ -460,6 +463,7 @@ export async function cancelLeave(
     if (!cancelled) return false;
 
     const staff = await findStaffById(leave.staffId);
+    refreshToolbarSoon(client, leave.staffId);
     await audit("leave.cancel", {
         actorId: by?.discordId ?? null,
         targetStaffId: leave.staffId,
