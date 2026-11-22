@@ -1,10 +1,12 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder } from "discord.js";
 import { cmd } from "../discord/commandMentions.js";
 import { noticeCard, type RenderedMessage } from "./cards.js";
 import { EMOJI } from "./emoji.js";
 import { COLOUR } from "./theme.js";
 
-/** The one button on the reminder: `shift:start`, routed in interactionCreate. */
+/**
+ * `shift:start`, routed in interactionCreate. The reminder no longer carries it: the DM
+ * toolbar does. Reminders already in an inbox still do, so the id stays.
+ */
 export const SHIFT_START_BUTTON = "shift:start";
 
 /**
@@ -17,15 +19,15 @@ export function shiftReminderCard(input: {
     windowMinutes: number;
     cooldownHours: number;
     guildName: string;
-    /** Discord shows them offline, so the button would only be refused. */
+    /** Discord shows them offline, so a shift started from the bar would be refused. */
     showingOffline: boolean;
 }): RenderedMessage {
-    const card = noticeCard(
+    return noticeCard(
         "You are active, but not on shift",
         `You have sent ${input.messages} messages in ${input.guildName} in the last ` +
             `${input.windowMinutes} minutes, and without a shift none of them earn you ` +
             "minutes.\n\n" +
-            "If you are moderating, start a shift and your messages count from now on." +
+            "If you are moderating, start a shift from the bar below and your messages count from now on." +
             (input.showingOffline
                 ? `\n\n${EMOJI.warning} Discord shows you as offline, and invisible counts as ` +
                   "offline. Set your status to Online, Idle or Do Not Disturb first, or the " +
@@ -36,14 +38,4 @@ export function shiftReminderCard(input: {
             `${cmd("settings shift-reminders")} turns them off.`,
         { colour: COLOUR.onShift, emoji: EMOJI.onShift }
     );
-
-    (card.components[0] as ContainerBuilder).addActionRowComponents(
-        new ActionRowBuilder<ButtonBuilder>().addComponents(
-            new ButtonBuilder()
-                .setCustomId(SHIFT_START_BUTTON)
-                .setLabel("Start shift")
-                .setStyle(ButtonStyle.Success)
-        )
-    );
-    return card;
 }

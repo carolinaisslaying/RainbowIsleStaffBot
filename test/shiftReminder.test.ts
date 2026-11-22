@@ -6,6 +6,10 @@ import {
     withinWindow
 } from "../src/domain/shiftReminder.js";
 import { DEFAULT_CONFIG } from "../src/config/guildConfig.js";
+import { shiftReminderCard } from "../src/render/shiftReminder.js";
+
+const buttonIds = (card: ReturnType<typeof shiftReminderCard>): string[] =>
+    [...JSON.stringify(card).matchAll(/"custom_id":"([^"]*)"/g)].map((m) => m[1]);
 
 const MINUTE = 60_000;
 const at = (iso: string) => new Date(iso);
@@ -69,5 +73,13 @@ describe("the cooldown", () => {
         const last = at("2026-10-18T10:00:00Z");
         expect(cooldownElapsed(last, at("2026-10-18T15:59:00Z"), six)).toBe(false);
         expect(cooldownElapsed(last, at("2026-10-18T16:00:00Z"), six)).toBe(true);
+    });
+});
+
+describe("the shift reminder card", () => {
+    it("offers no button of its own and points at the toolbar", () => {
+        const card = shiftReminderCard({ messages: 20, windowMinutes: 30, cooldownHours: 6, guildName: "Rainbow Isle", showingOffline: false });
+        expect(buttonIds(card)).toEqual([]);
+        expect(JSON.stringify(card)).toContain("start a shift from the bar below");
     });
 });
