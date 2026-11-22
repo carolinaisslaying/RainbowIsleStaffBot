@@ -12,6 +12,7 @@ import {
 } from "../domain/leave.js";
 import { findStaffById } from "../domain/staff.js";
 import type { StaffDoc } from "../db/types.js";
+import type { StaffBotConfig } from "../config/guildConfig.js";
 import { isLeadOrAbove } from "../domain/permissions.js";
 import { EMOJI } from "../render/emoji.js";
 import { containersMessage, errorCard, leaveReturnConfirmCard, text } from "../render/cards.js";
@@ -36,6 +37,80 @@ export async function startLeaveEnd(
         return;
     }
     await respond(interaction, leaveReturnConfirmCard(active._id.toHexString()));
+}
+
+/**
+ * Open the leave request form, or say why there is nothing to request. Used by
+ * `/leave request` and the DM toolbar's Request leave, so the two cannot differ.
+ *
+ * A modal is the reply, and it cannot follow a defer, so nothing may touch the
+ * interaction before this is called.
+ */
+export async function openLeaveRequest(
+    interaction: ChatInputCommandInteraction | ButtonInteraction,
+    staff: StaffDoc,
+    config: StaffBotConfig
+): Promise<void> {
+    const zone = staff.timezone ?? config.accountingTimezone;
+    const existing = await pendingOrApprovedLeaveFor(staff._id);
+    if (existing.length > 0) {
+        const held = existing[0];
+        await respond(
+            interaction,
+            errorCard(
+                `You already have leave **${held.status}**, ` +
+                    `${ts(held.startDate, "D")} to ` +
+                    `${ts(held.endDate, "D")}. Use ` +
+                    `${cmd("leave extend", interaction.guildId)} to move the return ` +
+                    `date, or ${cmd("leave cancel", interaction.guildId)} to call it off ` +
+                    "before it starts."
+            )
+        );
+        return;
+    }
+    await interaction.showModal(leaveRequestModal(zone, inputExample(new Date(), zone)));
+}
+
+/**
+ * Open the form that cancels leave before it starts, or say why there is
+ * nothing to cancel. Used by `/leave cancel` and the DM toolbar's Cancel leave.
+ * Same rule as `openLeaveRequest`: nothing may touch the interaction first.
+ */
+export async function openLeaveCancel(
+    interaction: ChatInputCommandInteraction | ButtonInteraction,
+    staff: StaffDoc,
+    config: StaffBotConfig
+): Promise<void> {
+    const zone = staff.timezone ?? config.accountingTimezone;
+    // One leave at a time, so there is at most one to cancel. Leave that has
+    // started is ended, not cancelled: roles are involved by then, and
+    // /leave end is the command that gives them back.
+    const held = await pendingOrApprovedLeaveFor(staff._id);
+    const upcoming = held.find(
+        (record) => record.status === "pending" || record.status === "approved"
+    );
+    if (!upcoming) {
+        await respond(
+            interaction,
+            errorCard(
+                held.some((record) => record.status === "active")
+                    ? "Your leave has already started, so it can't be cancelled. Use " +
+                          `${cmd("leave end", interaction.guildId)} to come back.`
+                    : "You have no upcoming leave to cancel."
+            )
+        );
+        return;
+    }
+    await interaction.showModal(
+        leaveWithdrawModal(
+            upcoming._id.toHexString(),
+            (upcoming.status === "pending"
+                ? "Your request, still waiting on an Executive:"
+                : "Your approved leave:") +
+                ` **${formatForInput(upcoming.startDate, zone)}** to ` +
+                `**${formatForInput(upcoming.endDate, zone)}** (${zone}).`
+        )
+    );
 }
 
 /**
@@ -72,25 +147,7 @@ export const leaveCommand: Command = {
         const now = new Date();
 
         if (sub === "request") {
-            const existing = await pendingOrApprovedLeaveFor(staff._id);
-            if (existing.length > 0) {
-                const held = existing[0];
-                await respond(
-                    interaction,
-                    errorCard(
-                        `You already have leave **${held.status}**, ` +
-                            `${ts(held.startDate, "D")} to ` +
-                            `${ts(held.endDate, "D")}. Use ` +
-                            `${cmd("leave extend", interaction.guildId)} to move the return ` +
-                            `date, or ${cmd("leave cancel", interaction.guildId)} to call it off ` +
-                            "before it starts."
-                    )
-                );
-                return;
-            }
-            // A modal is the reply. It cannot follow a defer, so nothing above
-            // this line may touch the interaction.
-            await interaction.showModal(leaveRequestModal(zone, inputExample(now, zone)));
+            await openLeaveRequest(interaction, staff, config);
             return;
         }
 
@@ -133,35 +190,7 @@ export const leaveCommand: Command = {
         }
 
         if (sub === "cancel") {
-            // One leave at a time, so there is at most one to cancel. Leave
-            // that has started is ended, not cancelled: roles are involved by
-            // then, and /leave end is the command that gives them back.
-            const held = await pendingOrApprovedLeaveFor(staff._id);
-            const upcoming = held.find(
-                (record) => record.status === "pending" || record.status === "approved"
-            );
-            if (!upcoming) {
-                await respond(
-                    interaction,
-                    errorCard(
-                        held.some((record) => record.status === "active")
-                            ? "Your leave has already started, so it can't be cancelled. Use " +
-                                  `${cmd("leave end", interaction.guildId)} to come back.`
-                            : "You have no upcoming leave to cancel."
-                    )
-                );
-                return;
-            }
-            await interaction.showModal(
-                leaveWithdrawModal(
-                    upcoming._id.toHexString(),
-                    (upcoming.status === "pending"
-                        ? "Your request, still waiting on an Executive:"
-                        : "Your approved leave:") +
-                        ` **${formatForInput(upcoming.startDate, zone)}** to ` +
-                        `**${formatForInput(upcoming.endDate, zone)}** (${zone}).`
-                )
-            );
+            await openLeaveCancel(interaction, staff, config);
             return;
         }
 

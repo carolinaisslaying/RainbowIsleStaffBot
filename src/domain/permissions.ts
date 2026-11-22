@@ -2,6 +2,8 @@ import type { Client, GuildMember } from "discord.js";
 import type { StaffBotConfig } from "../config/guildConfig.js";
 import { env } from "../config/env.js";
 import { log } from "../log.js";
+import { pendingOrApprovedLeaveFor } from "./leave.js";
+import { findStaffByDiscordId } from "./staff.js";
 
 /**
  * Three tiers, always resolved against roles in the PUBLIC guild, never the
@@ -179,3 +181,37 @@ export const TIER_LABEL: Record<Tier, string> = {
     lead: "Lead Moderator",
     executive: "Executive"
 };
+
+/**
+ * Tier resolution that survives leave.
+ *
+ * Activating leave removes the Moderation Department role, so `tierOf` stops
+ * recognising the member as staff. Without this, someone whose leave is running
+ * cannot run /leave end, /leave extend or anything else, and the only way back
+ * is an Executive editing roles by hand.
+ *
+ * Two independent signals restore Staff tier: the on-leave role, which only
+ * this bot grants, and a leave record for them that is approved or active. The
+ * second covers a deployment with no on-leave role configured. Neither can lift
+ * anyone above Staff, so a Lead or an Executive on leave keeps whatever their
+ * remaining roles say, and nobody gains anything by taking leave.
+ */
+export async function resolveTierAllowingLeave(
+    userId: string,
+    member: GuildMember | null,
+    config: StaffBotConfig
+): Promise<Tier> {
+    const tier = resolveTier(userId, member, config);
+    if (tier !== "none") return tier;
+
+    if (wearsOnLeaveRole(member, config)) return "staff";
+
+    const staff = await findStaffByDiscordId(userId);
+    // Off the team, with leave only waiting to be closed.
+    if (!staff?.active) return "none";
+    const leave = await pendingOrApprovedLeaveFor(staff._id);
+    const away = leave.some(
+        (record) => record.status === "approved" || record.status === "active"
+    );
+    return away ? "staff" : "none";
+}
