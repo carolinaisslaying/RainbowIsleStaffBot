@@ -367,7 +367,9 @@ which splits `customId` on `:` into `namespace:first:second`. Namespaces in use:
 (`export`/`import`/`apply`/`discard`/`setConfirm`/`setCancel`), `review`, `warning`
 (`ack` on the member's DM), `conduct` (`withdraw` on the log card), `leave`
 (`approve`/`decline`/`extApprove`/`extDecline`/`end`/`endConfirm`/`endCancel`), `leaveConfirm`,
-`leavePurge`, `shift` (`start` on the reminder DM), `tz`,
+`leaveReturn` (`go`/`keep`, the confirmation `/leave end` and the toolbar's End leave early share),
+`leavePurge`, `shift` (`start`, only on reminder DMs already in inboxes), `toolbar`
+(`start`/`end`/`stats`/`leaderboard`/`leaveRequest`/`leaveCancel`/`leaveEnd`, on the DM toolbar), `tz`,
 `retire` (`ask`/`go`/`cancel`, from `/dev status`), `leaderboard`, `sotw` (`rest`/`next`/`cancel`, each id carrying the staged staffId) and `sotwColour`
 (`code`/`clear`/`save`/`cancel`). A pressed button edits its own message in place
 (`interaction.update` / `deferUpdate` + `editReply`) rather than replying beneath it.
@@ -607,7 +609,7 @@ DMed. Withdrawing a waiting request also clears its "new request" ping, and reas
 pending leave can be holding a review row. The welcome back it replaces used to quote an away period running backwards and restore a role never taken. It is
 conditional on `status: "approved"`, and `markLeaveActive` on the same, so the sweep and the button
 cannot both win: activation that loses puts the roles back, and a cancel that loses ends the leave. `endLeave` takes a `LeaveEndReason`
-and returns the card it sent, so `/leave end` shows the member exactly what it DMed them.
+and returns the card it sent, so `/leave end` shows the member exactly what it DMed them. **Ending your own leave confirms first**: `startLeaveEnd` (`commands/leave.ts`) answers with `leaveReturnConfirmCard` (`leaveReturn:go`/`keep`), because it restores roles and restarts assessment, and the slash command and the toolbar's button share that one opener so the two cannot differ.
 **An extension is a pending amendment on the same card**, never an instant write: `/leave extend`
 stores `pendingExtension`, the leave keeps running on its current end, and the card gains the
 request, what it would change, and **Approve extension** / **Decline extension** — drawn as a second
@@ -988,7 +990,7 @@ channel sits in, is on the list; a thread is judged as its parent (`isTracked`,
 cards open a tracked category into its current channels (`resolveTrackedChannelIds`) before reading.
 Moving a channel out of a tracked category takes its history out of the default view with it.
 
-**Jobs** (`src/jobs/index.ts`): `shift-sweep`, `uptime` and `leave-transitions` every minute, `recaps` and `fortnight-reminders` hourly,
+**Jobs** (`src/jobs/index.ts`): `shift-sweep`, `uptime` and `leave-transitions` every minute, `toolbar-refresh` every five minutes, `recaps` and `fortnight-reminders` hourly,
 `week-close` at 00:05 in the accounting timezone. All are date-driven and idempotent, so a missed
 run self-heals.
 
@@ -1073,9 +1075,10 @@ sit on idle all day. Only `transitionFor`'s online → idle pauses, as before.
 a member active in the tracked channels who never runs `/shift start` earns nothing and finds out at
 the end of the week. `services/shiftReminderService.ts` counts a member's off-shift messages in
 tracked channels, in memory. At `shiftReminderMessages` within `shiftReminderWindowMinutes` (20 in 30
-by default; `0` turns the feature off) it DMs them a card with a **Start shift** button
-(`shift:start`, `events/shiftButtons.ts`). The button calls `beginShift`, so leave, an open shift and
-an offline status refuse it the way they refuse the command. An Executive set the bar high to avoid
+by default; `0` turns the feature off) it DMs them a card pointing at the DM toolbar's **Start shift**
+button, and carries no button of its own: the toolbar is already the last message in that DM. `shift:start`
+(`events/shiftButtons.ts`) stays routed for reminders already in inboxes; it calls `beginShift`, so leave, an
+open shift and an offline status refuse it the way they refuse the command. An Executive set the bar high to avoid
 false positives: members learn to ignore a reminder that fires on a few off-duty replies.
 `reminderRefusal` (`domain/shiftReminder.ts`) holds the rule. It skips Executives (tier from roles
 alone, as `currentExecutives` reads it) and anybody on leave, on shift, or opted out through
@@ -1085,10 +1088,50 @@ write, so a restart cannot hand everybody a fresh reminder and two messages cann
 the count resets it whether or not anybody gets a DM, so an Executive costs one role lookup per
 twenty messages instead of one per message.
 
+**The DM toolbar is the last message in a staff member's DM, and there is one per member.** It is a
+Components V2 card (`render/toolbar.ts`, drawn only by `toolbarCard`) with one ring, a heading, subtext lines and a
+row of buttons, and everything it says is decided by the pure `toolbarView` (`domain/toolbar.ts`) from a
+`ToolbarInput` that `toolbarInputFor` (`services/toolbarService.ts`) gathers the way `ringCardFor` does. Its accent
+is the shift (green on, amber away, grey off, blue on leave), its ring is the week's ring on the carried target,
+and exempt reads grey whatever the stored state says. Buttons are the actions the state has: Start or End shift,
+My stats, Leaderboard, and Request or Cancel leave; active leave swaps in End leave early. It is **one ring, not
+three**, because the three-ring image's middle ring is shift time, and no length of shift appears anywhere on the
+toolbar: shift time does not count towards the minimum, and a figure beside the ring would invite members to read it
+as if it did.
+
+**Discord has no sticky messages, so staying last means deleting the card and sending it again.** Any
+`MessageCreate` in a staff member's DM with the bot, from either side, pokes `pokeToolbar` (`events/toolbarDm.ts`)
+through the `DirectMessages` intent. Only the fact that a message arrived is used: content is never read, which the
+intent would not carry without `MessageContent` anyway. The bot's own toolbar is recognised by its stored message id
+and, because that id may not be written when the event lands, by its button ids (`isToolbarCustomId`), so sending a
+toolbar never buries itself (`shouldMoveFor`, `domain/toolbarQueue.ts`). A poke restarts a 3 second quiet gap
+(`TOOLBAR_QUIET_MS`), so three DMs in a row move it once, and `MoveQueue` serialises every mutating call for one
+member (move, refresh, remove) through one key; a poke during a run yields exactly one more run. The queue swallows
+errors to keep each chain alive, so every task catches and logs its own. Sends are silent
+(`SuppressNotifications`), because a toolbar that buzzed on every move would be the noisiest thing in the inbox.
+
+**A change of state edits in place, and a restart never moves anything.** `refreshToolbar` edits the stored message
+and skips when `toolbarKey` equals the last drawn key, so an unchanged refresh costs nothing; `toolbar-refresh`
+(every five minutes) refreshes members on shift because the activity figure moves as they work and nothing else
+announces it. `toolbarsOnBoot` force-refreshes every active member in place, so a restart adds no unread to anybody's
+DM; somebody with none gets one, and one the member deleted by hand (Discord code 10008) is sent afresh.
+`doMove` leaves the old card alone when it cannot tell whether it was deleted, because sending another could leave
+two. Closed DMs (50007) are remembered as drawn so nothing knocks on the same closed door every five minutes, and a
+retired member's toolbar is removed with them (`removeToolbar`).
+
+**Toolbar buttons run their commands' own paths and never edit the toolbar.** `handleToolbarButton`
+(`events/toolbarButtons.ts`) goes through `staffForButton` with the dispatcher's own tier rule, so a button never
+checks less than its command. The two modal openers and `startLeaveEnd` are shared with `/leave request`,
+`/leave cancel` and `/leave end` (`openLeaveRequest`, `openLeaveCancel`), which is what stops the two copies
+drifting. Start and End shift `deferUpdate` and post their usual card into the DM as an ordinary message; the DM
+handler then moves the toolbar beneath it, so the shift card sits above a toolbar that has flipped. Stats and
+Leaderboard are ephemeral replies, and **the leaderboard from the toolbar is private and says so**, through the
+footnote flag on `renderLeaderboard`, because the copy a hidden member sees there is their own.
+
 **Collections** (`src/db/client.ts`): `staff`, `activityDays`, `shifts`, `weeklyStats`,
 `fortnightAssessments`, `warnings`, `leave`, `demandBuckets`, `guildConfig`, `auditLog`,
 `deliveries`, `uptimeHours`, `fortnightReviews`, `pings`, `staffOfWeek`. Indexes are created in the
-same file.
+same file. `StaffDoc.toolbar` (`{channelId, messageId}`) is where a member's DM toolbar lives.
 `demandBuckets` and `uptimeHours` hold no user id and are never in scope for a deletion request.
 `pings` holds message references keyed by record id, never a user id.
 
