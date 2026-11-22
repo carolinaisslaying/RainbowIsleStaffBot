@@ -45,6 +45,11 @@ export interface StaffDoc {
     retiredCause?: RetiredCause | null;
     /** Earlier times off the team, which `/coverage member` skips as it skips leave. */
     retiredPeriods?: { from: Date; to: Date }[];
+    /**
+     * The quick actions toolbar kept at the bottom of the member's DM with the
+     * bot. Absent or null means none is known to be there.
+     */
+    toolbar?: { channelId: string; messageId: string } | null;
     createdAt: Date;
     updatedAt: Date;
 }

@@ -118,6 +118,17 @@ export async function ensureStaff(discordId: string): Promise<StaffDoc> {
     return result;
 }
 
+/**
+ * Where the member's toolbar is, or null when there is none. Clears the lookup
+ * cache so the DM handler compares against the id just stored.
+ */
+export async function setToolbar(staffId: ObjectId, toolbar: StaffDoc["toolbar"]): Promise<void> {
+    const result = await collections
+        .staff()
+        .findOneAndUpdate({ _id: staffId }, { $set: { toolbar: toolbar ?? null } }, { projection: { discordId: 1 } });
+    if (result) forgetStaffLookup(result.discordId);
+}
+
 export async function setTimezone(staffId: ObjectId, timezone: string): Promise<void> {
     const now = new Date();
     await collections.staff().updateOne(

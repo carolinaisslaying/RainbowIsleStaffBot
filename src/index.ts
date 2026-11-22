@@ -10,6 +10,8 @@ import { registerMessageHandler } from "./events/messageCreate.js";
 import { registerPresenceHandler } from "./events/presenceUpdate.js";
 import { registerSotwMemberHandler } from "./events/sotwMembers.js";
 import { registerRetirementHandler } from "./events/retirementMembers.js";
+import { registerToolbarDmHandler } from "./events/toolbarDm.js";
+import { toolbarsOnBoot } from "./services/toolbarService.js";
 import { runRetirementSweep } from "./services/retirementService.js";
 import { reconcileOnBoot } from "./jobs/reconcile.js";
 import { removeBotStaffRecords } from "./services/botRecordCleanup.js";
@@ -39,6 +41,7 @@ async function main(): Promise<void> {
     registerPresenceHandler(client);
     registerSotwMemberHandler(client);
     registerRetirementHandler(client);
+    registerToolbarDmHandler(client);
 
     client.once(Events.ClientReady, async (ready) => {
         log.info(`Logged in as ${ready.user.tag}`);
@@ -90,6 +93,13 @@ async function main(): Promise<void> {
 
         // Mandatory, and before the schedulers start touching anything.
         await reconcileOnBoot(client, config);
+
+        // After reconcile, so every toolbar draws the shifts it kept. Edits in
+        // place and never moves one, so a restart adds no unread. Not awaited:
+        // one DM per member must not hold the jobs back.
+        void toolbarsOnBoot(client, config).catch((error) =>
+            log.error("Bringing the toolbars up to date at boot failed", error)
+        );
 
         await registerJobs(client);
         apiServer = startApiServer();

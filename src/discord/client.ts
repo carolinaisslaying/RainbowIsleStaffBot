@@ -16,7 +16,11 @@ import { log } from "../log.js";
 export const NO_MENTIONS: MessageMentionOptions = { parse: [], repliedUser: false };
 
 /**
- * Intents: Guilds, GuildMembers, GuildMessages, GuildPresences.
+ * Intents: Guilds, GuildMembers, GuildMessages, GuildPresences, DirectMessages.
+ *
+ * DirectMessages lets the bot see that something arrived in a staff member's DM
+ * with it, so the toolbar can move back beneath it (`events/toolbarDm.ts`). It
+ * is not privileged, and without MessageContent it carries no text either.
  *
  * MessageContent is deliberately absent. The bot never reads message text.
  * messageCreate still fires with author, channel and timestamp without it,
@@ -29,7 +33,8 @@ export function createClient(): Client {
             GatewayIntentBits.Guilds,
             GatewayIntentBits.GuildMembers,
             GatewayIntentBits.GuildMessages,
-            GatewayIntentBits.GuildPresences
+            GatewayIntentBits.GuildPresences,
+            GatewayIntentBits.DirectMessages
         ],
         partials: [Partials.GuildMember, Partials.User, Partials.Channel],
         allowedMentions: NO_MENTIONS
