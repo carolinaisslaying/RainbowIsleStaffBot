@@ -1,4 +1,8 @@
-import { SlashCommandBuilder } from "discord.js";
+import {
+    SlashCommandBuilder,
+    type ButtonInteraction,
+    type ChatInputCommandInteraction
+} from "discord.js";
 import { ContainerBuilder } from "discord.js";
 import type { Command } from "./types.js";
 import {
@@ -7,16 +11,32 @@ import {
     pendingOrApprovedLeaveFor
 } from "../domain/leave.js";
 import { findStaffById } from "../domain/staff.js";
+import type { StaffDoc } from "../db/types.js";
 import { isLeadOrAbove } from "../domain/permissions.js";
-import { endLeave } from "../services/leaveService.js";
 import { EMOJI } from "../render/emoji.js";
-import { containersMessage, errorCard, noticeCard, text } from "../render/cards.js";
+import { containersMessage, errorCard, leaveReturnConfirmCard, text } from "../render/cards.js";
 import { leaveExtendModal, leaveRequestModal, leaveWithdrawModal } from "../render/modals.js";
 import { defer, respond } from "../discord/respond.js";
 import { ts } from "../time/format.js";
 import { formatForInput, inputExample } from "../time/input.js";
 import { cmd } from "../discord/commandMentions.js";
 import { COLOUR } from "../render/theme.js";
+
+/**
+ * Ask a member whether they really want their leave ended. Used by `/leave end`
+ * and by the DM toolbar's button, so the two cannot differ.
+ */
+export async function startLeaveEnd(
+    interaction: ChatInputCommandInteraction | ButtonInteraction,
+    staff: StaffDoc
+): Promise<void> {
+    const active = await activeLeaveFor(staff._id);
+    if (!active) {
+        await respond(interaction, errorCard("You have no active leave to end."));
+        return;
+    }
+    await respond(interaction, leaveReturnConfirmCard(active._id.toHexString()));
+}
 
 /**
  * Leave, as five verbs.
@@ -146,29 +166,7 @@ export const leaveCommand: Command = {
         }
 
         if (sub === "end") {
-            const active = await activeLeaveFor(staff._id);
-            if (!active) {
-                await respond(interaction, errorCard("You have no active leave to end."));
-                return;
-            }
-            await defer(interaction, true);
-            // The same card they are DMed, shown here as well. Composing a
-            // second, shorter version of it is how the two drift apart.
-            const welcome = await endLeave(
-                client,
-                config,
-                active,
-                { kind: "member" },
-                interaction.guildId
-            );
-            await respond(
-                interaction,
-                welcome ?? noticeCard(
-                    "Welcome back",
-                    "Your leave is closed and your staff roles have been restored.",
-                    { ephemeral: true, colour: COLOUR.approved, emoji: EMOJI.welcome }
-                )
-            );
+            await startLeaveEnd(interaction, staff);
             return;
         }
 

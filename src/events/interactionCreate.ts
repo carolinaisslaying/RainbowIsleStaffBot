@@ -49,6 +49,7 @@ import { handleLeaveButton, handleLeaveEndModal } from "./leaveButtons.js";
 import { handleLeaveModal, handleLeaveWithdrawModal } from "./leaveModals.js";
 import { handleLeaveConfirmButton } from "./leaveConfirm.js";
 import { handleLeavePurgeButton } from "./leavePurge.js";
+import { handleLeaveReturnButton } from "./leaveButtons.js";
 import {
     handleConfigButton,
     handleConfigImportModal
@@ -471,6 +472,10 @@ async function routeButton(client: Client, interaction: import("discord.js").But
     }
     if (namespace === "leaveConfirm") {
         await handleLeaveConfirmButton(client, config, interaction, first, second);
+        return;
+    }
+    if (namespace === "leaveReturn") {
+        await handleLeaveReturnButton(client, config, interaction, first, second);
         return;
     }
     if (namespace === "leavePurge") {

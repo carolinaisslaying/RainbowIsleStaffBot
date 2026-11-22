@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { leaveCancelledCard, leaveEndConfirmCard, leaveRequestCard } from "../src/render/cards.js";
+import { MessageFlags } from "discord.js";
+import {
+    leaveCancelledCard,
+    leaveEndConfirmCard,
+    leaveRequestCard,
+    leaveReturnConfirmCard
+} from "../src/render/cards.js";
 import { COLOUR } from "../src/render/theme.js";
 import type { LeaveStatus } from "../src/db/types.js";
 
@@ -410,5 +416,17 @@ describe("no blank line above a heading", () => {
             );
             expect(json, status).not.toMatch(/\\n\\n#{1,3} /);
         }
+    });
+});
+
+describe("ending your own leave asks first", () => {
+    it("asks before ending leave, with both choices carrying the leave", () => {
+        const card = leaveReturnConfirmCard("abc");
+        const json = JSON.stringify(card.components[0]);
+        const ids = [...json.matchAll(/"custom_id":"([^"]+)"/g)].map((match) => match[1]);
+        expect(json).toContain("End your leave now?");
+        expect(json).toContain("given back straight away");
+        expect(ids).toEqual(["leaveReturn:go:abc", "leaveReturn:keep:abc"]);
+        expect(card.flags & MessageFlags.Ephemeral).toBeTruthy();
     });
 });

@@ -1444,6 +1444,42 @@ export function leaveRequestCard(options: {
 }
 
 /**
+ * The member's own "end my leave" confirmation. Ending it gives their staff
+ * roles back and restarts assessment, so it asks first. Both buttons carry the
+ * leave, so a stale card cannot act on a different one.
+ */
+export function leaveReturnConfirmCard(leaveId: string): RenderedMessage {
+    const container = new ContainerBuilder()
+        .setAccentColor(COLOUR.approved)
+        .addTextDisplayComponents(
+            text(
+                `### ${EMOJI.welcome} End your leave now?\n` +
+                    "-# Your staff roles are given back straight away, and this week counts " +
+                    "again if it was exempt."
+            )
+        )
+        .addActionRowComponents(
+            new ActionRowBuilder<ButtonBuilder>().addComponents(
+                new ButtonBuilder()
+                    .setCustomId(`leaveReturn:go:${leaveId}`)
+                    .setLabel("End leave")
+                    .setEmoji("👋")
+                    .setStyle(ButtonStyle.Success),
+                new ButtonBuilder()
+                    .setCustomId(`leaveReturn:keep:${leaveId}`)
+                    .setLabel("Keep my leave")
+                    .setEmoji("📆")
+                    .setStyle(ButtonStyle.Secondary)
+            )
+        );
+    return {
+        components: [container],
+        files: [],
+        flags: V2_FLAGS | MessageFlags.Ephemeral
+    };
+}
+
+/**
  * The second click on ending someone's leave early.
  *
  * Ending leave restores ranks, restarts assessment and tells the member they

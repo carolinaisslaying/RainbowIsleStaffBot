@@ -6,12 +6,12 @@ import {
 } from "discord.js";
 import { ObjectId } from "mongodb";
 import type { StaffBotConfig } from "../config/guildConfig.js";
-import { decideExtension, decideLeave, findLeave } from "../domain/leave.js";
+import { activeLeaveFor, decideExtension, decideLeave, findLeave } from "../domain/leave.js";
 import type { LeaveDoc } from "../db/types.js";
 import { refreshToolbarSoon } from "../services/toolbarService.js";
 import { reassessAfterLeaveChange } from "../services/leaveReassess.js";
 import { pingKey, resolvePing } from "../services/pings.js";
-import { ensureStaff, findStaffById } from "../domain/staff.js";
+import { ensureStaff, findStaffByDiscordId, findStaffById } from "../domain/staff.js";
 import { fetchPublicMember, resolveTier, isExecutive } from "../domain/permissions.js";
 import { tryDm } from "../discord/roles.js";
 import { staffDisplayName } from "../discord/displayName.js";
@@ -28,6 +28,7 @@ import { FIELD_REASON, leaveEndModal } from "../render/modals.js";
 import { audit } from "../domain/audit.js";
 import { ts } from "../time/format.js";
 import { COLOUR } from "../render/theme.js";
+import { EMOJI } from "../render/emoji.js";
 import { leaveTermsText } from "../render/leaveTerms.js";
 
 /**
@@ -359,4 +360,57 @@ export async function handleLeaveEndModal(
             { colour: COLOUR.approved }
         )
     );
+}
+
+/**
+ * The member's own confirmation from `/leave end` or the DM toolbar. Everything
+ * is re-derived on the click: the leave must still exist, still be active and
+ * still be the presser's own, whatever the card says.
+ */
+export async function handleLeaveReturnButton(
+    client: Client,
+    config: StaffBotConfig,
+    interaction: ButtonInteraction,
+    action: string,
+    leaveId: string
+): Promise<void> {
+    if (action === "keep") {
+        await interaction.update(
+            sendOptions(
+                noticeCard("Leave carries on", "Your leave carries on.", {
+                    colour: COLOUR.settled
+                })
+            ) as never
+        );
+        return;
+    }
+    if (action !== "go" || !ObjectId.isValid(leaveId)) return;
+
+    await interaction.deferUpdate();
+    const staff = await findStaffByDiscordId(interaction.user.id);
+    const active = staff ? await activeLeaveFor(staff._id) : null;
+    if (!staff || !active || active._id.toHexString() !== leaveId) {
+        await respond(
+            interaction,
+            noticeCard("Already ended", "Your leave has already ended.", {
+                colour: COLOUR.settled
+            })
+        );
+        return;
+    }
+
+    const welcome = await endLeave(client, config, active, { kind: "member" }, interaction.guildId);
+    // In a DM the welcome back has already arrived as a DM, so repeating it
+    // here would put the same card twice in one conversation.
+    if (interaction.guildId === null || !welcome) {
+        await respond(
+            interaction,
+            noticeCard("Leave ended", "Your leave is closed and your staff roles have been given back.", {
+                colour: COLOUR.approved,
+                emoji: EMOJI.welcome
+            })
+        );
+        return;
+    }
+    await respond(interaction, welcome);
 }
