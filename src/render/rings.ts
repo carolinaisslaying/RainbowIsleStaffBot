@@ -73,7 +73,7 @@ const CENTRE = CANVAS / 2;
 const STROKE = 17;
 const GAP = 9;
 
-const OUTER_RADIUS = CENTRE - STROKE / 2 - 5;
+export const OUTER_RADIUS = CENTRE - STROKE / 2 - 5;
 const MIDDLE_RADIUS = OUTER_RADIUS - STROKE - GAP;
 const INNER_RADIUS = MIDDLE_RADIUS - STROKE - GAP;
 
@@ -90,7 +90,7 @@ function ratio(value: number, target: number): number {
  * circle, since an arc sweeping a whole turn has coincident endpoints and
  * renders as nothing.
  */
-function ringMarkup(
+export function ringMarkup(
     name: string,
     radius: number,
     progress: number,
@@ -144,7 +144,7 @@ function ringMarkup(
  * end near twelve o'clock where every arc starts and deepens it as the arc
  * sweeps, which is close enough to the Watch's to read as the same idea.
  */
-function arcGradient(name: string, colours: RingColours): string {
+export function arcGradient(name: string, colours: RingColours): string {
     return `
     <linearGradient id="arc-${name}" x1="0.15" y1="0" x2="0.9" y2="0.95">
         <stop offset="0" stop-color="${colours.light}" />

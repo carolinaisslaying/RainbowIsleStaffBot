@@ -48,6 +48,8 @@ export const EMOJI = {
     onShift: "▶️",
     /** A shift paused, as against a decision pending: both are amber. */
     away: "⏸️",
+    /** Ending a shift, on the DM toolbar's button. */
+    endShift: "⏹️",
     /** Coming back from leave. Warmer than the green it is drawn in. */
     welcome: "👋",
     /** Timezones and the clock. */
