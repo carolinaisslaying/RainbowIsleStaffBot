@@ -43,6 +43,8 @@ import {
 } from "./conductButtons.js";
 import { handleScrubButton } from "./scrubButtons.js";
 import { handleShiftButton } from "./shiftButtons.js";
+import { handleToolbarButton } from "./toolbarButtons.js";
+import { TOOLBAR_NAMESPACE } from "../render/toolbar.js";
 import { handleLeaveButton, handleLeaveEndModal } from "./leaveButtons.js";
 import { handleLeaveModal, handleLeaveWithdrawModal } from "./leaveModals.js";
 import { handleLeaveConfirmButton } from "./leaveConfirm.js";
@@ -428,6 +430,11 @@ async function routeButton(client: Client, interaction: import("discord.js").But
     // Start shift, on the reminder DM.
     if (namespace === "shift") {
         await handleShiftButton(client, config, interaction, first);
+        return;
+    }
+    // The quick actions toolbar at the bottom of a staff member's DM.
+    if (namespace === TOOLBAR_NAMESPACE) {
+        await handleToolbarButton(client, config, interaction, first);
         return;
     }
     if (namespace === "leave") {
