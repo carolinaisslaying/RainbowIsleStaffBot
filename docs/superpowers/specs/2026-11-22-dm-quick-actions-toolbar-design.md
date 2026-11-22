@@ -102,8 +102,8 @@ the ring as its thumbnail accessory; one action row.
 | Off shift | grey `settled` | Off shift | 92 of 120 activity minutes this week |
 | Leave requested | grey | Off shift | minutes line · Leave from Mon 1 Dec, waiting on an Executive |
 | Leave approved, not started | grey | Off shift | minutes line · Leave from Mon 1 Dec, approved |
-| On leave, week exempt | blue `inProgress` | On leave until Wed 3 Dec | This week is exempt, so nothing is asked of you · Your roles come back when your leave ends |
-| On leave, week still counts | blue | On leave until Wed 3 Dec | This week still counts: 40 of 120 activity minutes · Your roles come back when your leave ends |
+| On leave, week exempt | blue `inProgress` | On leave until Wed 3 Dec | This week is exempt, so nothing is asked of you · Your staff roles are given back when your leave ends |
+| On leave, week still counts | blue | On leave until Wed 3 Dec | This week still counts: 40 of 120 activity minutes · Your staff roles are given back when your leave ends |
 
 - **Overlapping states** *(settled in review)*: the heading and strip follow the shift, because
   that is what they are doing now; leave adds its line beneath. On shift with leave approved reads
@@ -187,7 +187,7 @@ End leave early runs that same flow:
 
 ```
 End your leave now?                       (green strip, as bringing somebody back is)
--# Your staff roles come back straight away, and this week counts again if it was exempt.
+-# Your staff roles are given back straight away, and this week counts again if it was exempt.
 [👋 End leave]  [📆 Keep my leave]
 ```
 
