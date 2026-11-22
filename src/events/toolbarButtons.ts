@@ -94,7 +94,8 @@ export async function handleToolbarButton(
         const tier = await resolveTierAllowingLeave(interaction.user.id, member, config);
         await respond(
             interaction,
-            await renderLeaderboard(client, config, staff, tier, "week", 1)
+            // Always a private reply here, so the footnote says so.
+            await renderLeaderboard(client, config, staff, tier, "week", 1, false, true)
         );
     }
 }

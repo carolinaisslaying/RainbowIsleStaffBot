@@ -158,7 +158,13 @@ export async function renderLeaderboard(
      * with their hidden row, and their rings, in front of the room they had
      * hidden from. In a channel there is no viewer to make an exception for.
      */
-    publicView = false
+    publicView = false,
+    /**
+     * The card is a private reply whatever it shows (the DM toolbar's copy, and
+     * a page turned on any ephemeral copy), so its footnote must not speak to
+     * a room. Never true together with `publicView`.
+     */
+    privateReply = false
 ) {
     const { entries, label, target } = await buildLeaderboard(scope, config);
 
@@ -285,7 +291,8 @@ export async function renderLeaderboard(
             // withheld from the room. Passing their hidden flag here would make
             // the card claim to be private while sitting in a channel.
             viewerHidden: publicView ? false : viewer.leaderboardOptOut,
-            hiddenCount: optedOut
+            hiddenCount: optedOut,
+            privateReply: privateReply && !publicView
         }).note
     });
 }

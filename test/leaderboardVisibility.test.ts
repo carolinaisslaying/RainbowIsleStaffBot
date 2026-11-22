@@ -214,3 +214,82 @@ describe("the leaderboard log's footnote", () => {
         expect(seen.note).not.toMatch(/hidden/);
     });
 });
+
+describe("a leaderboard sent as a private reply (the DM toolbar)", () => {
+    const audiences = [
+        { privileged: false, viewerHidden: false, hiddenCount: 0 },
+        { privileged: true, viewerHidden: false, hiddenCount: 0 },
+        { privileged: false, viewerHidden: false, hiddenCount: 1 },
+        { privileged: false, viewerHidden: false, hiddenCount: 3 },
+        { privileged: false, viewerHidden: true, hiddenCount: 2 },
+        { privileged: true, viewerHidden: false, hiddenCount: 2 },
+        { privileged: true, viewerHidden: true, hiddenCount: 2 }
+    ];
+
+    it("never claims the room can see it", () => {
+        for (const audience of audiences) {
+            const seen = leaderboardVisibility({ ...audience, privateReply: true });
+            expect(seen.ephemeral).toBe(true);
+            expect(seen.note).toMatch(/^Only you can see this/);
+            expect(seen.note).not.toContain("Everyone in this channel");
+        }
+    });
+
+    it("says only they can see it when nobody is hidden", () => {
+        expect(
+            leaderboardVisibility({
+                privileged: false,
+                viewerHidden: false,
+                hiddenCount: 0,
+                privateReply: true
+            }).note
+        ).toBe("Only you can see this. Every Moderator is listed.");
+    });
+
+    it("keeps the roster sentence when somebody is hidden from it", () => {
+        expect(
+            leaderboardVisibility({
+                privileged: false,
+                viewerHidden: false,
+                hiddenCount: 3,
+                privateReply: true
+            }).note
+        ).toBe(
+            "Only you can see this. 3 Moderators have chosen not to appear on the " +
+                "leaderboard and are not listed. Their minutes still count towards the team total."
+        );
+        expect(
+            leaderboardVisibility({
+                privileged: false,
+                viewerHidden: false,
+                hiddenCount: 1,
+                privateReply: true
+            }).note
+        ).toBe(
+            "Only you can see this. One Moderator has chosen not to appear on the " +
+                "leaderboard and is not listed. Their minutes still count towards the team total."
+        );
+    });
+
+    it("leaves every copy that is not a private reply exactly as it was", () => {
+        for (const audience of audiences) {
+            expect(leaderboardVisibility({ ...audience, privateReply: false })).toEqual(
+                leaderboardVisibility(audience)
+            );
+        }
+        expect(
+            leaderboardVisibility({ privileged: false, viewerHidden: false, hiddenCount: 0 })
+        ).toEqual({
+            ephemeral: false,
+            note: "Everyone in this channel can see this. Every Moderator is listed."
+        });
+    });
+
+    it("does not reword the copies that were already private", () => {
+        for (const audience of audiences.filter((a) => leaderboardVisibility(a).ephemeral)) {
+            expect(leaderboardVisibility({ ...audience, privateReply: true })).toEqual(
+                leaderboardVisibility(audience)
+            );
+        }
+    });
+});

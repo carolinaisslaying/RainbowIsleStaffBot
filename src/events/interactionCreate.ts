@@ -554,7 +554,10 @@ async function routeButton(client: Client, interaction: import("discord.js").But
             // The everyone view, whoever pressed it. The tier alone was not
             // enough: a member who has hidden themselves is admitted to their
             // own copy by name, not by rank, so paging published their row.
-            inChannel
+            inChannel,
+            // An ephemeral copy stays one, so its footnote must not turn into
+            // the room sentence on the next page (the toolbar's copy, above all).
+            !inChannel
         );
         await interaction.editReply({
             components: card.components,

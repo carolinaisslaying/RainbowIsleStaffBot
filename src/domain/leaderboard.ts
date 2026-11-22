@@ -35,6 +35,13 @@ export interface LeaderboardAudience {
      * it lists everybody and says so. The other fields do not apply to it.
      */
     executiveRecord?: boolean;
+    /**
+     * The copy is a private reply whatever it shows: the DM toolbar answers
+     * ephemerally, and so does a page turned on that copy. Nothing on it goes
+     * to a room, so the room sentence is replaced; the private sentences above
+     * are already true of it and stand.
+     */
+    privateReply?: boolean;
 }
 
 export interface LeaderboardVisibility {
@@ -116,12 +123,18 @@ export function leaderboardVisibility(audience: LeaderboardAudience): Leaderboar
 
     // Nothing on this copy is withheld from anyone, so it can go in the
     // channel. A privileged viewer lands here too, whenever nobody is hiding.
+    // A private reply carries the same roster sentence, said of a copy only
+    // the viewer can read.
+    const opening = audience.privateReply
+        ? "Only you can see this."
+        : "Everyone in this channel can see this.";
+    const ephemeral = audience.privateReply === true;
     if (audience.hiddenCount > 0) {
         const have = audience.hiddenCount === 1 ? "has" : "have";
         return {
-            ephemeral: false,
+            ephemeral,
             note:
-                `Everyone in this channel can see this. ${moderators(audience.hiddenCount)} ` +
+                `${opening} ${moderators(audience.hiddenCount)} ` +
                 `${have} chosen not to appear on the leaderboard and ${
                     audience.hiddenCount === 1 ? "is" : "are"
                 } not listed. ` +
@@ -130,8 +143,8 @@ export function leaderboardVisibility(audience: LeaderboardAudience): Leaderboar
     }
 
     return {
-        ephemeral: false,
-        note: "Everyone in this channel can see this. Every Moderator is listed."
+        ephemeral,
+        note: `${opening} Every Moderator is listed.`
     };
 }
 
