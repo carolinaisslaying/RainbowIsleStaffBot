@@ -346,7 +346,17 @@ export async function handleLeaveEndModal(
         );
         return;
     }
-    await endLeave(client, config, current, { kind: "executive", ...by, reason });
+    const ended = await endLeave(client, config, current, { kind: "executive", ...by, reason });
+    if (!ended) {
+        const latest = await findLeave(leave._id);
+        if (latest && latest.status !== "active") {
+            await respond(
+                interaction,
+                errorCard(`That leave is already **${latest.status}**. Nothing was changed.`)
+            );
+            return;
+        }
+    }
     await respond(
         interaction,
         noticeCard(
@@ -400,9 +410,19 @@ export async function handleLeaveReturnButton(
     }
 
     const welcome = await endLeave(client, config, active, { kind: "member" }, interaction.guildId);
+    // A second press, or the sweep, ended it first.
+    if (!welcome) {
+        await respond(
+            interaction,
+            noticeCard("Already ended", "Your leave has already ended.", {
+                colour: COLOUR.settled
+            })
+        );
+        return;
+    }
     // In a DM the welcome back has already arrived as a DM, so repeating it
     // here would put the same card twice in one conversation.
-    if (interaction.guildId === null || !welcome) {
+    if (interaction.guildId === null) {
         await respond(
             interaction,
             noticeCard("Leave ended", "Your leave is closed and your staff roles have been given back.", {

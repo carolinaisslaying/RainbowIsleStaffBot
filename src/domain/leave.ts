@@ -231,6 +231,9 @@ export function actualEnd(leave: Pick<LeaveDoc, "startDate" | "endDate">, at: Da
  * Close a leave record. An early end moves `endDate` to the moment it ended
  * and keeps the booked date in `plannedEndDate`, so a fortnight is exempted by
  * the leave somebody took rather than the leave they booked.
+ *
+ * Conditional on `status: "active"`, so two presses close it once: the loser
+ * gets null and must do nothing further.
  */
 export async function markLeaveEnded(
     leave: LeaveDoc,
@@ -242,7 +245,7 @@ export async function markLeaveEnded(
     const end = actualEnd(leave, at);
     const early = end.getTime() < leave.endDate.getTime();
     return collections.leave().findOneAndUpdate(
-        { _id: leave._id },
+        { _id: leave._id, status: "active" },
         {
             $set: {
                 status: "ended",

@@ -360,14 +360,10 @@ export async function endLeave(
     const earlyBy = endedBy.kind === "executive" ? endedBy.staffId : null;
     const earlyReason =
         endedBy.kind === "executive" || endedBy.kind === "retired" ? endedBy.reason : null;
-    const ended = (await markLeaveEnded(leave, errors, earlyBy, new Date(), earlyReason)) ?? {
-        ...leave,
-        status: "ended" as const,
-        rolesRestoredAt: new Date(),
-        restoreErrors: errors,
-        endedEarlyBy: earlyBy,
-        endedEarlyReason: earlyReason
-    };
+    const ended = await markLeaveEnded(leave, errors, earlyBy, new Date(), earlyReason);
+    // Somebody else ended it first (a second press, the sweep): they sent the
+    // DM, wrote the audit row and reassessed, so this call does none of it.
+    if (!ended) return null;
     refreshToolbarSoon(client, staff._id);
     await audit("leave.end", {
         actorId: endedBy.kind === "executive" ? endedBy.discordId : staff.discordId,
