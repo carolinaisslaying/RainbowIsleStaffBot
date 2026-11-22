@@ -148,7 +148,7 @@ async function sendFresh(
     }
 }
 
-type Outcome = "done" | "gone" | "forget" | "keep";
+type Outcome = "done" | "gone" | "quiet" | "keep";
 
 /** Act on the stored toolbar message; says what became of it. */
 async function onStored(
@@ -165,7 +165,10 @@ async function onStored(
     } catch (error) {
         const action = editFailureAction(codeOf(error));
         if (action === "send") return "gone";
-        if (action === "forget") return "forget";
+        if (action === "quiet") {
+            log.debug(`Could not reach the toolbar of staff ${staff._id.toHexString()}: DMs closed`);
+            return "quiet";
+        }
         log.warn(`Could not reach the toolbar of staff ${staff._id.toHexString()}`, error);
         return "keep";
     }
@@ -193,8 +196,8 @@ async function doRefresh(client: Client, staffId: ObjectId, force: boolean): Pro
         drawn.set(id, key);
     } else if (outcome === "gone") {
         await sendFresh(client, staff, view, key);
-    } else if (outcome === "forget") {
-        await setToolbar(staffId, null);
+    } else if (outcome === "quiet") {
+        // DMs closed: the card may still be there, so its id stays stored.
         drawn.set(id, key);
     } else {
         drawn.delete(id);
@@ -208,8 +211,8 @@ async function doMove(client: Client, staffId: ObjectId): Promise<void> {
 
     const outcome = await onStored(client, staff, (channel, messageId) => channel.messages.delete(messageId));
     if (outcome === "keep") return; // Still there, maybe: sending another could leave two.
-    if (outcome === "forget") {
-        await setToolbar(staffId, null);
+    if (outcome === "quiet") {
+        // DMs closed and the card may still be there: keep its id, send nothing.
         drawn.set(staffId.toHexString(), key);
         return;
     }
@@ -222,7 +225,9 @@ async function doRemove(client: Client, staffId: ObjectId): Promise<void> {
     drawn.delete(staffId.toHexString());
     if (!staff?.toolbar) return;
     const outcome = await onStored(client, staff, (channel, messageId) => channel.messages.delete(messageId));
-    if (outcome !== "keep") await setToolbar(staffId, null);
+    // Closed DMs keep the id too: the card may still be there, and a later
+    // return must edit it rather than send a second beside it.
+    if (outcome === "done" || outcome === "gone") await setToolbar(staffId, null);
 }
 
 /** Edit in place; send if none is stored or it is gone. Skips when toolbarKey is unchanged unless force. */

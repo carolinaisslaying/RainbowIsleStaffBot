@@ -991,7 +991,8 @@ cards open a tracked category into its current channels (`resolveTrackedChannelI
 Moving a channel out of a tracked category takes its history out of the default view with it.
 
 **Jobs** (`src/jobs/index.ts`): `shift-sweep`, `uptime` and `leave-transitions` every minute, `toolbar-refresh` every five minutes, `recaps` and `fortnight-reminders` hourly,
-`week-close` at 00:05 in the accounting timezone. All are date-driven and idempotent, so a missed
+`week-close` at 00:05 in the accounting timezone, which last of all refreshes every active member's toolbar
+(`refreshAllToolbars`, `jobs/weeklyRollup.ts`), because a new week changes every ring. All are date-driven and idempotent, so a missed
 run self-heals.
 
 **A cached bitmap is committed after the write, never before.** `creditMinute` sets the bit on a
@@ -1110,14 +1111,21 @@ member (move, refresh, remove) through one key; a poke during a run yields exact
 errors to keep each chain alive, so every task catches and logs its own. Sends are silent
 (`SuppressNotifications`), because a toolbar that buzzed on every move would be the noisiest thing in the inbox.
 
-**A change of state edits in place, and a restart never moves anything.** `refreshToolbar` edits the stored message
+**A change of state edits in place, unless it came with a DM, and a restart never moves anything.** Away and Back
+are not edits: `goAway` and `comeBack` DM the member, and that DM moves the toolbar beneath it, redrawn in the new
+state. `refreshToolbar` edits the stored message
 and skips when `toolbarKey` equals the last drawn key, so an unchanged refresh costs nothing; `toolbar-refresh`
 (every five minutes) refreshes members on shift because the activity figure moves as they work and nothing else
 announces it. `toolbarsOnBoot` force-refreshes every active member in place, so a restart adds no unread to anybody's
 DM; somebody with none gets one, and one the member deleted by hand (Discord code 10008) is sent afresh.
 `doMove` leaves the old card alone when it cannot tell whether it was deleted, because sending another could leave
-two. Closed DMs (50007) are remembered as drawn so nothing knocks on the same closed door every five minutes, and a
-retired member's toolbar is removed with them (`removeToolbar`).
+two. An edit or delete refused because the DMs are closed (50007, `editFailureAction` → `quiet`) **keeps the stored
+id** and records the state as drawn, and `doMove` and `removeToolbar` send nothing and clear nothing on it: the card is
+still in the DM, and forgetting its id would send a second one beside it the moment the DMs reopen. Only a failed
+*send* (`sendFailureAction`) stores none, because then nothing was sent. Recording the state as drawn stops an
+unchanged refresh retrying; a member on shift still changes key as the figure moves, so `toolbar-refresh` does retry a
+closed DM every five minutes, and fails quietly at debug level. A retired member's toolbar is removed with them
+(`removeToolbar`).
 
 **Toolbar buttons run their commands' own paths and never edit the toolbar.** `handleToolbarButton`
 (`events/toolbarButtons.ts`) goes through `staffForButton` with the dispatcher's own tier rule, so a button never

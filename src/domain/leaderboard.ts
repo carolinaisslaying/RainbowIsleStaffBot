@@ -115,7 +115,7 @@ export function leaderboardVisibility(audience: LeaderboardAudience): Leaderboar
                 `and your own row is on it, marked ${EMOJI.hidden}. Everyone else's copy ` +
                 "leaves you out." +
                 (others > 0
-                    ? ` ${moderators(others)} have also hidden themselves and are not on ` +
+                    ? ` ${moderators(others)} ${others === 1 ? "has" : "have"} also hidden themselves and ${others === 1 ? "is" : "are"} not on ` +
                       "your copy either."
                     : "")
         };

@@ -18,19 +18,28 @@ export function shouldMoveFor(event: {
     return true;
 }
 
-export type FailureAction = "send" | "forget" | "keep";
+/**
+ * `send`: the stored toolbar is gone, send another. `forget`: nothing was sent,
+ * store none. `quiet`: the DMs are closed, so the stored toolbar may well still
+ * be there; keep its id and treat this state as drawn. `keep`: unknown, keep it.
+ */
+export type FailureAction = "send" | "forget" | "quiet" | "keep";
 
 const UNKNOWN_MESSAGE = 10008;
 const CANNOT_SEND = 50007;
 
-/** Editing or deleting the stored toolbar failed with this Discord code. */
+/**
+ * Editing or deleting the stored toolbar failed with this Discord code. Closed
+ * DMs never forget the stored id: the message is still in the DM, and once the
+ * DMs reopen a forgotten id would send a second toolbar beside it.
+ */
 export function editFailureAction(code: number | undefined): FailureAction {
     if (code === UNKNOWN_MESSAGE) return "send";
-    if (code === CANNOT_SEND) return "forget";
+    if (code === CANNOT_SEND) return "quiet";
     return "keep";
 }
 
-/** Sending a new toolbar failed with this Discord code. */
+/** Sending a new toolbar failed with this Discord code; only here does closed DMs mean "store none". */
 export function sendFailureAction(code: number | undefined): FailureAction {
     return code === CANNOT_SEND ? "forget" : "keep";
 }

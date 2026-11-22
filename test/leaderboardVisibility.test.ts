@@ -129,7 +129,17 @@ describe("where a leaderboard may be posted", () => {
             hiddenCount: 3
         });
         expect(seen.note).toContain("you have hidden yourself");
-        expect(seen.note).toContain("2 Moderators");
+        expect(seen.note).toContain("2 Moderators have also hidden themselves");
+    });
+
+    it("agrees in number when exactly one other member is hidden", () => {
+        const seen = leaderboardVisibility({
+            privileged: false,
+            viewerHidden: true,
+            hiddenCount: 2
+        });
+        expect(seen.note).toContain("One Moderator has also hidden themselves");
+        expect(seen.note).not.toContain("One Moderator have");
     });
 
     it("says nothing about others when the hidden member is the only one", () => {

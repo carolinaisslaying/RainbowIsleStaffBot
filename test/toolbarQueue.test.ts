@@ -121,12 +121,17 @@ describe("shouldMoveFor", () => {
 });
 
 describe("failure actions", () => {
-    it("resends a toolbar the member deleted, forgets one it cannot deliver", () => {
+    it("resends a toolbar the member deleted, forgets one it could not send", () => {
         expect(editFailureAction(10008)).toBe("send");
-        expect(editFailureAction(50007)).toBe("forget");
         expect(editFailureAction(undefined)).toBe("keep");
         expect(sendFailureAction(50007)).toBe("forget");
         expect(sendFailureAction(10008)).toBe("keep");
+    });
+
+    it("keeps a toolbar it cannot reach behind closed DMs, quietly: it may still be in the DM", () => {
+        // Forgetting it here sends a second card beside it once the DMs reopen.
+        expect(editFailureAction(50007)).toBe("quiet");
+        expect(editFailureAction(50007)).not.toBe("forget");
     });
 });
 

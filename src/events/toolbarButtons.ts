@@ -118,7 +118,8 @@ async function postIntoDm(
     const sent = await tryDm(client, interaction.user.id, {
         components: card.components,
         files: card.files,
-        flags: card.flags & ~MessageFlags.Ephemeral
+        // The member is looking at this DM already, so it does not buzz.
+        flags: (card.flags & ~MessageFlags.Ephemeral) | MessageFlags.SuppressNotifications
     });
     if (!sent) await followUp(interaction, ephemeral(card));
 }
