@@ -55,7 +55,7 @@ export function toolbarView(input: ToolbarInput): ToolbarView {
     if (leave.kind === "active") {
         const lines = [
             leave.weekExempt
-                ? "This week is exempt, so nothing is asked of you"
+                ? "This week is exempt from activity requirements"
                 : `This week still counts: ${minutes} of ${target} activity minutes`,
             "Your staff roles are given back when your leave ends"
         ];
@@ -87,7 +87,7 @@ export function toolbarView(input: ToolbarInput): ToolbarView {
     const lines = [`${minutes} of ${target} activity minutes this week`];
     if (carried > 0) lines.push(`${weeklyTarget} for this week, plus ${carried} left over from last week`);
     if (shift.kind === "away") {
-        lines.push(`Your shift ends itself at ${stamp(shift.endsAt, "t")} unless you're active again`);
+        lines.push(`Your shift ends itself at ${stamp(shift.endsAt, "t")} unless you become active again`);
     }
     if (leave.kind === "requested") lines.push(`Leave from ${stamp(leave.from, "D")}, waiting on an Executive`);
     if (leave.kind === "approved") lines.push(`Leave from ${stamp(leave.from, "D")}, approved`);

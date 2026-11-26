@@ -43,7 +43,7 @@ function percentSize(percent: number): number {
 }
 
 export function toolbarRingSvg(ring: Ring): string {
-    // Exempt is grey whatever the stored state says: nothing is asked of the week.
+    // Exempt is grey whatever the stored state says: the week carries no requirement.
     const colours = OUTER_COLOURS[ring.exempt ? "leave" : ring.state];
     const share = ring.target > 0 ? ring.minutes / ring.target : ring.minutes > 0 ? 1 : 0;
     const progress = ring.exempt ? 0 : Math.max(0, share);

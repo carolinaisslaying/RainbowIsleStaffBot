@@ -48,7 +48,7 @@ describe("toolbarView shift states", () => {
         expect(view.lines).toEqual([
             "70 of 160 activity minutes this week",
             "120 for this week, plus 40 left over from last week",
-            "Your shift ends itself at <t:1795399320:t> unless you're active again"
+            "Your shift ends itself at <t:1795399320:t> unless you become active again"
         ]);
         expect(view.buttons[0]).toBe("end");
     });
@@ -82,7 +82,7 @@ describe("toolbarView leave", () => {
         expect(view.accent).toBe("inProgress");
         expect(view.heading).toBe("On leave until <t:1796036400:D>");
         expect(view.lines).toEqual([
-            "This week is exempt, so nothing is asked of you",
+            "This week is exempt from activity requirements",
             "Your staff roles are given back when your leave ends"
         ]);
         expect(view.ring.exempt).toBe(true);

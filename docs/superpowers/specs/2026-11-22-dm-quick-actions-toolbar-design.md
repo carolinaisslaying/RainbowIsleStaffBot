@@ -98,11 +98,11 @@ the ring as its thumbnail accessory; one action row.
 | State | Strip | Heading | Subtext |
 |---|---|---|---|
 | On shift | green `onShift` | On shift since 14:02 | 70 of 120 activity minutes this week |
-| Away | amber `away` | Away since 15:10 | 80 of 120 activity minutes this week · Your shift ends itself at 16:10 unless you're active again |
+| Away | amber `away` | Away since 15:10 | 80 of 120 activity minutes this week · Your shift ends itself at 16:10 unless you become active again |
 | Off shift | grey `settled` | Off shift | 92 of 120 activity minutes this week |
 | Leave requested | grey | Off shift | minutes line · Leave from Mon 1 Dec, waiting on an Executive |
 | Leave approved, not started | grey | Off shift | minutes line · Leave from Mon 1 Dec, approved |
-| On leave, week exempt | blue `inProgress` | On leave until Wed 3 Dec | This week is exempt, so nothing is asked of you · Your staff roles are given back when your leave ends |
+| On leave, week exempt | blue `inProgress` | On leave until Wed 3 Dec | This week is exempt from activity requirements · Your staff roles are given back when your leave ends |
 | On leave, week still counts | blue | On leave until Wed 3 Dec | This week still counts: 40 of 120 activity minutes · Your staff roles are given back when your leave ends |
 
 - **Overlapping states** *(settled in review)*: the heading and strip follow the shift, because
