@@ -1268,6 +1268,8 @@ export function leaveRequestCard(options: {
     /** How many extensions were approved. */
     extensionCount?: number;
     purged?: { by: string; at: Date } | null;
+    /** What leave could not do in the appeals server, to be done by hand. */
+    appealsServerNote?: string | null;
     /** What approving this request would do to the member's requirements. */
     effectLines?: string[];
     /** A later return date waiting on an Executive, and what it would change. */
@@ -1315,6 +1317,10 @@ export function leaveRequestCard(options: {
                 `### Reason\n${options.reason}`
         )
     );
+
+    if (!purged && options.appealsServerNote) {
+        container.addTextDisplayComponents(text(`${EMOJI.warning} **Appeals server:** ${options.appealsServerNote}`));
+    }
 
     if (!purged && options.status === "pending" && options.effectLines && options.effectLines.length > 0) {
         container.addTextDisplayComponents(

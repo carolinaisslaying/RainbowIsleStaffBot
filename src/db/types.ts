@@ -1,4 +1,4 @@
-import type { DepartmentSpan } from "../domain/departments.js";
+import type { Department, DepartmentSpan } from "../domain/departments.js";
 import type { Binary, ObjectId } from "mongodb";
 
 /**
@@ -388,6 +388,20 @@ export interface LeaveDoc {
     rolesRestoredAt: Date | null;
     /** Role IDs that no longer exist on return. */
     restoreErrors: string[];
+    /**
+     * The departments the member was in when the leave started. Their base
+     * roles go back on return whether or not the snapshot names them, and only
+     * theirs, so a role change during leave cannot widen what is put back.
+     * Absent on leave that started before departments existed: Moderation.
+     */
+    departmentsAtStart?: Department[];
+    /** Snapshot of role IDs removed in the appeals server, beside `removedRoles`. */
+    removedAppealsRoles?: string[];
+    /**
+     * What could not be done in the appeals server, in one line for the leave
+     * card, so a person can do it by hand. Null when nothing went wrong.
+     */
+    appealsServerNote?: string | null;
     /**
      * The card in the leave channel. Stored so that any later change of state
      * can edit that one card in place, whether a decision, an early end, or the

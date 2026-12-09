@@ -1,10 +1,12 @@
 import type { Client } from "discord.js";
 import type { StaffBotConfig } from "../config/guildConfig.js";
-import { planReconciliation } from "../domain/reconcile.js";
+import { planLeaveReStrip, planReconciliation } from "../domain/reconcile.js";
+import { listActiveLeave } from "../domain/leave.js";
+import { departmentRolesOf } from "../domain/departments.js";
 import { listOpenShifts, endShift } from "../domain/shifts.js";
 import { markSeen } from "../services/shiftService.js";
 import { findManyStaff } from "../domain/staff.js";
-import { membersWithRole, removeRole } from "../discord/roles.js";
+import { membersWithRole, readMember, removeRole } from "../discord/roles.js";
 import { audit } from "../domain/audit.js";
 import { log } from "../log.js";
 
@@ -89,10 +91,57 @@ export async function reconcileOnBoot(
         regraced += 1;
     }
 
+    const reStripped = await reconcileLeaveRoles(client, config);
+
     log.info(
         `Reconciliation: ${plan.stripRoleFrom.length} roles stripped, ` +
+            `${reStripped} role(s) taken again from members on leave, ` +
             `${regraced} open shift(s) given a fresh inactivity grace period, ` +
             `${plan.closeReconciled.length} shifts reconciled, ` +
             `${plan.closeMaxDuration.length} shifts closed at the ceiling.`
     );
+}
+
+/**
+ * Members on leave wear none of the staff roles it took, in either server.
+ * Each member is fetched by id: neither server's member list is ever fetched
+ * whole. A lookup that fails moves nothing.
+ */
+async function reconcileLeaveRoles(client: Client, config: StaffBotConfig): Promise<number> {
+    let taken = 0;
+    const running = await listActiveLeave();
+    if (running.length === 0) return 0;
+    const staff = await findManyStaff(running.map((leave) => leave.staffId));
+    for (const leave of running) {
+        const record = staff.get(leave.staffId.toHexString());
+        if (!record) continue;
+        const departments = leave.departmentsAtStart ?? ["moderation"];
+
+        const main = await readMember(client, config.publicGuildId, record.discordId);
+        if (main.kind === "present") {
+            const roles = planLeaveReStrip(
+                new Set(main.member.roles.cache.keys()),
+                leave.removedRoles,
+                departmentRolesOf(config, departments)
+            );
+            for (const roleId of roles) {
+                if (await removeRole(main.member, roleId, "Reconciliation: on leave", record._id)) taken += 1;
+            }
+        }
+
+        if (config.appealsGuildId && departments.includes("appeals")) {
+            const appeals = await readMember(client, config.appealsGuildId, record.discordId);
+            if (appeals.kind === "present") {
+                const roles = planLeaveReStrip(
+                    new Set(appeals.member.roles.cache.keys()),
+                    leave.removedAppealsRoles ?? [],
+                    [config.appealsServerStaffRole]
+                );
+                for (const roleId of roles) {
+                    if (await removeRole(appeals.member, roleId, "Reconciliation: on leave", record._id)) taken += 1;
+                }
+            }
+        }
+    }
+    return taken;
 }

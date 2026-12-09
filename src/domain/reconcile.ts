@@ -97,21 +97,50 @@ export function planRoleRestore(
 }
 
 /**
- * Which roles leave activation strips: the department role plus every rank the
- * member actually holds. The snapshot is exactly what was removed, so a member
- * who never had a given rank does not acquire it on return.
+ * Which roles leave activation strips: every department role the member holds
+ * plus every rank they actually hold. The snapshot is exactly what was
+ * removed, so a member who never had a given rank does not acquire it on
+ * return. The appeals server's pass uses the same rule with its own base role
+ * and ranks.
  */
 export function planLeaveRoleRemoval(
-    memberRoleIds: Set<string>,
-    moderationDepartmentRole: string,
-    staffRankRoles: string[]
+    memberRoleIds: ReadonlySet<string>,
+    departmentRoles: string | readonly string[],
+    staffRankRoles: readonly string[]
 ): string[] {
     const remove: string[] = [];
-    if (moderationDepartmentRole && memberRoleIds.has(moderationDepartmentRole)) {
-        remove.push(moderationDepartmentRole);
-    }
-    for (const rank of staffRankRoles) {
-        if (rank && memberRoleIds.has(rank)) remove.push(rank);
+    const bases = typeof departmentRoles === "string" ? [departmentRoles] : departmentRoles;
+    for (const role of [...bases, ...staffRankRoles]) {
+        if (role && memberRoleIds.has(role) && !remove.includes(role)) remove.push(role);
     }
     return remove;
+}
+
+/**
+ * What a restore asks for: the snapshot, plus each base role that goes back
+ * whether or not the snapshot names it. Leave that activated before a role was
+ * configured, or a role pulled by hand while the member was away, would
+ * otherwise leave them locked out of the department they just returned to.
+ * The base roles come from the departments they were in when leave started,
+ * never from now, so a role change during leave cannot widen the restore.
+ */
+export function rolesToRestore(removedRoles: readonly string[], baseRoles: readonly string[]): string[] {
+    const wanted = [...removedRoles];
+    for (const role of baseRoles) if (role && !wanted.includes(role)) wanted.push(role);
+    return wanted;
+}
+
+/**
+ * Roles somebody on active leave is wearing again that leave took: handed back
+ * by hand while they were away, or by a restore that raced the activation.
+ * Only what this leave took, or a base role of a department they were in when
+ * it started, ever comes off; a role somebody gave them for another reason is
+ * not this bot's to take.
+ */
+export function planLeaveReStrip(
+    memberRoleIds: ReadonlySet<string>,
+    removedRoles: readonly string[],
+    baseRoles: readonly string[]
+): string[] {
+    return rolesToRestore(removedRoles, baseRoles).filter((role) => memberRoleIds.has(role));
 }

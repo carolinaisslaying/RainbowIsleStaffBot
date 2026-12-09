@@ -317,8 +317,12 @@ export const adminCommand: Command = {
         if (oldMember && newMember) {
             const managed = [
                 config.moderationDepartmentRole,
+                config.communityDepartmentRole,
+                config.appealsDepartmentRole,
                 ...config.staffRankRoles,
                 ...config.leadRoles,
+                ...config.communityLeadRoles,
+                ...config.appealsLeadRoles,
                 ...config.executiveRoles
             ].filter(Boolean);
             for (const roleId of managed) {

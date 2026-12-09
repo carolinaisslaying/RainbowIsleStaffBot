@@ -1,9 +1,24 @@
-import type { Client, SendableChannels } from "discord.js";
+import type { Client, GuildMember, SendableChannels } from "discord.js";
 import type { ObjectId } from "mongodb";
-import type { LeaveDoc } from "../db/types.js";
+import type { LeaveDoc, StaffDoc } from "../db/types.js";
 import type { StaffBotConfig } from "../config/guildConfig.js";
-import { addRole, fetchMember, guildRoleNames, removeRole, tryDm } from "../discord/roles.js";
-import { planLeaveRoleRemoval, planRoleRestore } from "../domain/reconcile.js";
+import {
+    addRole,
+    existingRoleIds,
+    fetchMember,
+    guildRoleNames,
+    readMember,
+    removeRole,
+    tryDm
+} from "../discord/roles.js";
+import { planLeaveRoleRemoval, planRoleRestore, rolesToRestore } from "../domain/reconcile.js";
+import {
+    allDepartmentRoles,
+    departmentRolesOf,
+    departmentsFromRoles,
+    openDepartments,
+    type Department
+} from "../domain/departments.js";
 import {
     leaveDueToActivate,
     actualEnd,
@@ -11,6 +26,8 @@ import {
     markLeaveActive,
     markLeaveCancelled,
     markLeaveEnded,
+    noteAppealsServer,
+    findLeave,
     otherCountingLeave,
     recordLeaveCard
 } from "../domain/leave.js";
@@ -72,11 +89,17 @@ export async function activateLeave(
 
     const member = await fetchMember(client, config.publicGuildId, staff.discordId);
     let removed: string[] = [];
+    // Read before anything is taken: the roles say which departments they are
+    // in, and the record answers for somebody who could not be fetched.
+    const fromRoles = member ? departmentsFromRoles(member.roles.cache, config) : new Set<Department>();
+    const departmentsAtStart = [
+        ...(fromRoles.size > 0 ? fromRoles : openDepartments(staff))
+    ] as Department[];
 
     if (member) {
         removed = planLeaveRoleRemoval(
             new Set(member.roles.cache.map((role) => role.id)),
-            config.moderationDepartmentRole,
+            allDepartmentRoles(config),
             config.staffRankRoles
         );
         for (const roleId of removed) {
@@ -97,7 +120,15 @@ export async function activateLeave(
         );
     }
 
-    if (!(await markLeaveActive(leave._id, removed))) {
+    const appeals = await stripAppealsRoles(client, config, staff, departmentsAtStart);
+
+    if (
+        !(await markLeaveActive(leave._id, removed, {
+            departmentsAtStart,
+            removedAppealsRoles: appeals.removed,
+            appealsServerNote: appeals.note
+        }))
+    ) {
         // Cancelled between the sweep reading it and now. The roles just taken
         // go straight back, and the member is not told a leave started that
         // they have already been told is off.
@@ -107,14 +138,30 @@ export async function activateLeave(
             }
             await removeRole(member, config.onLeaveRole, "Leave cancelled", staff._id);
         }
+        if (appeals.member) {
+            for (const roleId of appeals.removed) {
+                await addRole(appeals.member, roleId, "Leave cancelled", staff._id);
+            }
+        }
         log.warn(`Leave ${leave._id.toHexString()} was cancelled while activating; roles put back`);
         return;
     }
     refreshToolbarSoon(client, staff._id);
     await audit("leave.activate", {
         targetStaffId: staff._id,
-        detail: { leaveId: leave._id.toHexString(), removedRoles: removed }
+        detail: {
+            leaveId: leave._id.toHexString(),
+            removedRoles: removed,
+            departmentsAtStart,
+            removedAppealsRoles: appeals.removed,
+            appealsServerNote: appeals.note
+        }
     });
+    // The card says in one line what could not be done in the appeals server.
+    if (appeals.note) {
+        const fresh = await findLeave(leave._id);
+        if (fresh) await updateLeaveCard(client, config, fresh);
+    }
 
     await tryDm(client, staff.discordId, {
         ...noticeCard(
@@ -254,6 +301,7 @@ export async function leaveCardFor(
         originalEndDate: approvedExtensions[0]?.fromEndDate ?? null,
         extensionCount: approvedExtensions.length,
         purged: extra.purged ?? null,
+        appealsServerNote: leave.appealsServerNote ?? null,
         effectLines:
             leave.status === "pending"
                 ? await describeLeaveChange(config, leave.staffId, {
@@ -343,10 +391,10 @@ export async function endLeave(
         // Leave that activated before the role was configured, or a role pulled
         // by hand while the member was away, would otherwise leave them locked
         // out of the department they just returned to.
-        const wanted = [...leave.removedRoles];
-        if (config.moderationDepartmentRole && !wanted.includes(config.moderationDepartmentRole)) {
-            wanted.push(config.moderationDepartmentRole);
-        }
+        const wanted = rolesToRestore(
+            leave.removedRoles,
+            departmentRolesOf(config, leave.departmentsAtStart ?? ["moderation"])
+        );
         const plan = planRoleRestore(wanted, new Set(roleNames.keys()));
         errors = plan.errors;
         restored = plan.restore;
@@ -357,13 +405,22 @@ export async function endLeave(
         await removeRole(member, config.onLeaveRole, "Leave ended", staff._id);
     }
 
+    // The appeals server's half, unless they left the community server: then
+    // there is nobody on the team to give anything back to.
+    const appealsNote =
+        endedBy.kind === "retired" ? null : await restoreAppealsRoles(client, config, staff, leave);
+
     const earlyBy = endedBy.kind === "executive" ? endedBy.staffId : null;
     const earlyReason =
         endedBy.kind === "executive" || endedBy.kind === "retired" ? endedBy.reason : null;
-    const ended = await markLeaveEnded(leave, errors, earlyBy, new Date(), earlyReason);
+    let ended = await markLeaveEnded(leave, errors, earlyBy, new Date(), earlyReason);
     // Somebody else ended it first (a second press, the sweep): they sent the
     // DM, wrote the audit row and reassessed, so this call does none of it.
     if (!ended) return null;
+    if (appealsNote !== (leave.appealsServerNote ?? null)) {
+        await noteAppealsServer(leave._id, appealsNote);
+        ended = { ...ended, appealsServerNote: appealsNote };
+    }
     refreshToolbarSoon(client, staff._id);
     await audit("leave.end", {
         actorId: endedBy.kind === "executive" ? endedBy.discordId : staff.discordId,
@@ -621,4 +678,93 @@ export async function processLeaveTransitions(
 
 export async function leaveStaffId(leave: LeaveDoc): Promise<ObjectId> {
     return leave.staffId;
+}
+
+/** The appeals server, when the deployment names one and the bot can see it. */
+async function appealsGuildRoleIds(client: Client, config: StaffBotConfig): Promise<Set<string> | null> {
+    if (!config.appealsGuildId) return null;
+    try {
+        return await existingRoleIds(client, config.appealsGuildId);
+    } catch (error) {
+        log.warn("Could not read the appeals server's roles", error);
+        return null;
+    }
+}
+
+/**
+ * Leave's second pass, for somebody in Appeals: their staff roles in the
+ * appeals server. Never stops the leave: a member who is not there, or a strip
+ * that fails, leaves the main-server leave going ahead and a line on the card
+ * saying what to do by hand.
+ */
+async function stripAppealsRoles(
+    client: Client,
+    config: StaffBotConfig,
+    staff: StaffDoc,
+    departmentsAtStart: readonly Department[]
+): Promise<{ removed: string[]; note: string | null; member: GuildMember | null }> {
+    const none = { removed: [], note: null, member: null };
+    if (!departmentsAtStart.includes("appeals") || !config.appealsGuildId) return none;
+    if (!config.appealsServerStaffRole && config.appealsServerRankRoles.length === 0) return none;
+
+    const read = await readMember(client, config.appealsGuildId, staff.discordId);
+    if (read.kind === "absent") {
+        return { ...none, note: "They are not in the appeals server, so no roles were taken there." };
+    }
+    if (read.kind === "unknown") {
+        return { ...none, note: "The appeals server could not be reached, so take their roles there by hand." };
+    }
+    const planned = planLeaveRoleRemoval(
+        new Set(read.member.roles.cache.map((role) => role.id)),
+        config.appealsServerStaffRole,
+        config.appealsServerRankRoles
+    );
+    const removed: string[] = [];
+    const failed: string[] = [];
+    for (const roleId of planned) {
+        if (await removeRole(read.member, roleId, "Leave activated", staff._id)) removed.push(roleId);
+        else failed.push(roleId);
+    }
+    const note =
+        failed.length > 0
+            ? `${failed.length === 1 ? "A role" : `${failed.length} roles`} in the appeals server could not be ` +
+              "taken, so take them by hand."
+            : null;
+    return { removed, note, member: read.member };
+}
+
+/**
+ * Put back what leave took in the appeals server: the snapshot, plus the base
+ * staff role if they were in Appeals when it started. Returns the line for the
+ * card when something could not be done, or null.
+ */
+async function restoreAppealsRoles(
+    client: Client,
+    config: StaffBotConfig,
+    staff: StaffDoc,
+    leave: LeaveDoc
+): Promise<string | null> {
+    const departments = leave.departmentsAtStart ?? ["moderation"];
+    const removed = leave.removedAppealsRoles ?? [];
+    const base = departments.includes("appeals") ? [config.appealsServerStaffRole] : [];
+    const wanted = rolesToRestore(removed, base);
+    if (wanted.length === 0 || !config.appealsGuildId) return null;
+
+    const read = await readMember(client, config.appealsGuildId, staff.discordId);
+    if (read.kind === "absent") {
+        return removed.length > 0 ? "They are no longer in the appeals server, so nothing was given back there." : null;
+    }
+    if (read.kind === "unknown") {
+        return "The appeals server could not be reached, so give their roles back there by hand.";
+    }
+    const existing = (await appealsGuildRoleIds(client, config)) ?? new Set<string>();
+    const plan = planRoleRestore(wanted, existing);
+    let failed = plan.errors.length;
+    for (const roleId of plan.restore) {
+        if (!(await addRole(read.member, roleId, "Leave ended", staff._id))) failed += 1;
+    }
+    return failed > 0
+        ? `${failed === 1 ? "A role" : `${failed} roles`} in the appeals server did not come back, so give ` +
+              "them back by hand."
+        : null;
 }

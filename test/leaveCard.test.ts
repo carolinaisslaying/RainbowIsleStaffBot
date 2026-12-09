@@ -430,3 +430,21 @@ describe("ending your own leave asks first", () => {
         expect(card.flags & MessageFlags.Ephemeral).toBeTruthy();
     });
 });
+
+describe("the appeals server", () => {
+    it("says in one line what leave could not do there", () => {
+        const card = leaveRequestCard({
+            ...base,
+            status: "active",
+            appealsServerNote: "They are not in the appeals server, so no roles were taken there."
+        });
+        const json = JSON.stringify(card.components);
+        expect(json).toContain("Appeals server:");
+        expect(json).toContain("not in the appeals server");
+    });
+
+    it("says nothing when nothing went wrong", () => {
+        const json = JSON.stringify(leaveRequestCard({ ...base, status: "active" }).components);
+        expect(json).not.toContain("Appeals server");
+    });
+});

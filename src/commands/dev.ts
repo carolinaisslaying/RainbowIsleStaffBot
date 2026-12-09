@@ -1,3 +1,4 @@
+import { assertAppealsRoleHierarchy } from "../discord/client.js";
 import { SlashCommandBuilder, MessageFlags } from "discord.js";
 import { ObjectId } from "mongodb";
 import { assessmentSummaryLine } from "../domain/review.js";
@@ -192,7 +193,18 @@ export const devCommand: Command = {
                     missingRequired: setupStatus(fresh).missingRequired,
                     warnings: [
                         ...configWarnings(fresh, new Date()),
-                        ...staffOfWeekRoleOrder(await staffOfWeekRoleFacts(client, fresh))
+                        ...staffOfWeekRoleOrder(await staffOfWeekRoleFacts(client, fresh)),
+                        ...((await assertAppealsRoleHierarchy(client, fresh))
+                            ? []
+                            : [
+                                  {
+                                      key: "appealsServerStaffRole",
+                                      text:
+                                          "Leave cannot take or give back Appeals roles in the appeals " +
+                                          "server: the bot is not there, lacks Manage Roles, or sits below " +
+                                          "a role it manages."
+                                  }
+                              ])
                     ].map((warning) => ({ key: String(warning.key), text: warning.text })),
                     dangerousCommands: env.devDangerousCommands,
                     retiredCount: databaseOk ? await countRetiredStaff() : 0,

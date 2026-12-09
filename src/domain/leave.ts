@@ -1,3 +1,4 @@
+import type { Department } from "./departments.js";
 import { ObjectId } from "mongodb";
 import { collections } from "../db/client.js";
 import type { LeaveDoc, LeaveExtensionRecord, PendingExtension } from "../db/types.js";
@@ -180,12 +181,25 @@ export async function decideLeave(
  */
 export async function markLeaveActive(
     leaveId: ObjectId,
-    removedRoles: string[]
+    removedRoles: string[],
+    departments: {
+        departmentsAtStart: Department[];
+        removedAppealsRoles: string[];
+        appealsServerNote: string | null;
+    } = { departmentsAtStart: ["moderation"], removedAppealsRoles: [], appealsServerNote: null }
 ): Promise<boolean> {
     const result = await collections
         .leave()
-        .updateOne({ _id: leaveId, status: "approved" }, { $set: { status: "active", removedRoles } });
+        .updateOne(
+            { _id: leaveId, status: "approved" },
+            { $set: { status: "active", removedRoles, ...departments } }
+        );
     return result.matchedCount > 0;
+}
+
+/** Say on the leave record what could not be done in the appeals server at its end. */
+export async function noteAppealsServer(leaveId: ObjectId, note: string | null): Promise<void> {
+    await collections.leave().updateOne({ _id: leaveId }, { $set: { appealsServerNote: note } });
 }
 
 /**
@@ -371,6 +385,11 @@ function lapsePendingExtension(leave: LeaveDoc, at: Date): Record<string, unknow
 }
 
 /** Approved leave whose start date has arrived but which is not yet active. */
+/** Every leave running now, for boot reconciliation. */
+export async function listActiveLeave(): Promise<LeaveDoc[]> {
+    return collections.leave().find({ status: "active" }).toArray();
+}
+
 export async function leaveDueToActivate(at = new Date()): Promise<LeaveDoc[]> {
     return collections
         .leave()

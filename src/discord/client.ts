@@ -57,6 +57,8 @@ export async function assertRoleHierarchy(
     const managed = [
         config.availabilityRole,
         config.moderationDepartmentRole,
+        config.communityDepartmentRole,
+        config.appealsDepartmentRole,
         config.onLeaveRole,
         ...config.staffRankRoles
     ].filter(Boolean);
@@ -83,5 +85,43 @@ export async function assertRoleHierarchy(
         return false;
     }
 
-    return blocked.length === 0;
+    const appealsOk = await assertAppealsRoleHierarchy(client, config);
+    return blocked.length === 0 && appealsOk;
+}
+
+/**
+ * The same check in the appeals server, where leave takes and gives back
+ * Appeals staff roles. Nothing to check when the deployment names no appeals
+ * server or no roles there. Never read for tier: that is the community
+ * server's alone.
+ */
+export async function assertAppealsRoleHierarchy(client: Client, config: StaffBotConfig): Promise<boolean> {
+    const managed = [config.appealsServerStaffRole, ...config.appealsServerRankRoles].filter(Boolean);
+    if (!config.appealsGuildId || managed.length === 0) return true;
+    try {
+        const guild = await client.guilds.fetch(config.appealsGuildId);
+        const me = await guild.members.fetchMe();
+        if (!me.permissions.has("ManageRoles")) {
+            log.error("FATAL: the bot lacks Manage Roles in the appeals server.");
+            return false;
+        }
+        let ok = true;
+        for (const roleId of managed) {
+            const role = guild.roles.cache.get(roleId) ?? (await guild.roles.fetch(roleId));
+            if (!role) {
+                log.error(`Managed role ${roleId} does not exist in the appeals server.`);
+                ok = false;
+            } else if (role.comparePositionTo(me.roles.highest) >= 0) {
+                log.error(
+                    `FATAL: appeals server role ${role.name} (${role.id}) sits at or above the bot's ` +
+                        `highest role there. Leave cannot take or give it back.`
+                );
+                ok = false;
+            }
+        }
+        return ok;
+    } catch (error) {
+        log.error("Could not check roles in the appeals server. Is the bot in it?", error);
+        return false;
+    }
 }

@@ -57,6 +57,17 @@ export function leadRolesFor(config: Pick<StaffBotConfig, LeadKey>, department: 
     return (config[LEAD_KEY[department]] ?? []).filter(Boolean);
 }
 
+/** The base roles of these departments in the community server, in department order. */
+export function departmentRolesOf(
+    config: Pick<StaffBotConfig, DepartmentKey>,
+    departments: Iterable<Department>
+): string[] {
+    const wanted = new Set(departments);
+    return DEPARTMENTS.filter((department) => wanted.has(department))
+        .map((department) => departmentRole(config, department))
+        .filter(Boolean);
+}
+
 /** Every configured department role, in department order. */
 export function allDepartmentRoles(config: Pick<StaffBotConfig, DepartmentKey>): string[] {
     return DEPARTMENTS.map((department) => departmentRole(config, department)).filter(Boolean);

@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ObjectId } from "mongodb";
 import type { ShiftDoc } from "../src/db/types.js";
 import {
+    planLeaveReStrip,
     planLeaveRoleRemoval,
     planReconciliation,
-    planRoleRestore
+    planRoleRestore,
+    rolesToRestore
 } from "../src/domain/reconcile.js";
 
 const NOW = new Date("2026-09-28T12:00:00Z");
@@ -210,5 +212,37 @@ describe("leave role snapshot and restore", () => {
         const restore = planRoleRestore(["a", "b", "c"], new Set(["b"]));
         expect(restore.restore).toEqual(["b"]);
         expect(restore.errors).toEqual(["a", "c"]);
+    });
+});
+
+describe("leave across departments", () => {
+    it("takes every department role the member holds, and their ranks", () => {
+        const removal = planLeaveRoleRemoval(
+            new Set(["mod", "com", "rankA", "unrelated"]),
+            ["mod", "com", "app"],
+            ["rankA", "rankB"]
+        );
+        expect(removal).toEqual(["mod", "com", "rankA"]);
+    });
+
+    it("gives back every department they were in when it started, whatever the snapshot says", () => {
+        expect(rolesToRestore(["rankA"], ["mod", "com"])).toEqual(["rankA", "mod", "com"]);
+        expect(rolesToRestore(["mod", "rankA"], ["mod"])).toEqual(["mod", "rankA"]);
+    });
+
+    it("does not widen the restore to a department they joined during leave", () => {
+        // departmentsAtStart said Community only; the base roles are Community's.
+        expect(rolesToRestore(["com"], ["com"])).toEqual(["com"]);
+    });
+
+    it("treats the appeals server the same way: only held ranks, base role always back", () => {
+        const removal = planLeaveRoleRemoval(new Set(["appStaff", "justice"]), "appStaff", ["justice", "associate"]);
+        expect(removal).toEqual(["appStaff", "justice"]);
+        expect(rolesToRestore(["justice"], ["appStaff"])).toEqual(["justice", "appStaff"]);
+    });
+
+    it("takes again only what leave took, at boot", () => {
+        expect(planLeaveReStrip(new Set(["mod", "rankA", "other"]), ["rankA"], ["mod"])).toEqual(["rankA", "mod"]);
+        expect(planLeaveReStrip(new Set(["other"]), ["rankA"], ["mod"])).toEqual([]);
     });
 });

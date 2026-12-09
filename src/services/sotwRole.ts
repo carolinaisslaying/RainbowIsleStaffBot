@@ -163,10 +163,14 @@ export async function staffOfWeekRoleFacts(
         const me = await guild.members.fetchMe();
         const staffRoles = [
             config.moderationDepartmentRole,
+            config.communityDepartmentRole,
+            config.appealsDepartmentRole,
             config.availabilityRole,
             config.onLeaveRole,
             ...config.staffRankRoles,
             ...config.leadRoles,
+            ...config.communityLeadRoles,
+            ...config.appealsLeadRoles,
             ...config.executiveRoles
         ]
             .filter(Boolean)
