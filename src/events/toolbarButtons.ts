@@ -1,5 +1,5 @@
-import { scopeTier } from "../domain/departments.js";
 import { MessageFlags, type ButtonInteraction, type Client } from "discord.js";
+import { inDepartment, scopeTier } from "../domain/departments.js";
 import type { StaffBotConfig } from "../config/guildConfig.js";
 import { fetchPublicMember, membershipOf, resolveTierAllowingLeave } from "../domain/permissions.js";
 import { beginShift, finishShift } from "../services/shiftService.js";
@@ -11,6 +11,7 @@ import { ownRingCard } from "../commands/stats.js";
 import { renderLeaderboard } from "../commands/leaderboard.js";
 import { openLeaveCancel, openLeaveRequest, startLeaveEnd } from "../commands/leave.js";
 import { staffForButton } from "./shiftButtons.js";
+import { refreshToolbarSoon } from "../services/toolbarService.js";
 
 /**
  * The DM toolbar's buttons (`toolbar:<id>`). Each runs the path of the command
@@ -77,6 +78,19 @@ export async function handleToolbarButton(
             return;
         }
         await postIntoDm(client, interaction, card);
+        return;
+    }
+
+    // Stats and Leaderboard are Moderation's. A toolbar drawn before somebody
+    // left Moderation can still carry them until it is redrawn.
+    if ((action === "stats" || action === "leaderboard") && !inDepartment(staff, "moderation")) {
+        await respond(
+            interaction,
+            noticeCard("Rings are for the Moderation team", "You aren't in Moderation, so you have no rings.", {
+                ephemeral: true
+            })
+        );
+        refreshToolbarSoon(client, staff._id);
         return;
     }
 

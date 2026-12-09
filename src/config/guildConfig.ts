@@ -201,23 +201,23 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
     },
     communityDepartmentRole: {
         kind: "string",
-        description: "Marks someone as Community staff. Leave unset if the bot should not know Community",
+        description: "Marks someone as Community staff. Unset turns Community off",
         target: "role",
         importance: "optional",
         group: "departments",
-        consequence: "Community staff are not staff to the bot"
+        consequence: "The bot treats Community staff as members of the public"
     },
     appealsDepartmentRole: {
         kind: "string",
-        description: "Marks someone as Appeals staff. Leave unset if the bot should not know Appeals",
+        description: "Marks someone as Appeals staff. Unset turns Appeals off",
         target: "role",
         importance: "optional",
         group: "departments",
-        consequence: "Appeals staff are not staff to the bot"
+        consequence: "The bot treats Appeals staff as members of the public"
     },
     communityLeadRoles: {
         kind: "stringArray",
-        description: "Community leads: Lead tier, over Community only",
+        description: "Community leads: a Lead over Community and nobody else",
         target: "role",
         importance: "optional",
         group: "departments",
@@ -225,7 +225,7 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
     },
     appealsLeadRoles: {
         kind: "stringArray",
-        description: "Appeals leads: Lead tier, over Appeals only",
+        description: "Appeals leads: a Lead over Appeals and nobody else",
         target: "role",
         importance: "optional",
         group: "departments",
@@ -237,7 +237,7 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         target: "guild",
         importance: "optional",
         group: "departments",
-        consequence: "Leave leaves appeals-server roles alone, and appeals are not counted"
+        consequence: "Leave never touches roles in the appeals server, and nobody's appeals count"
     },
     appealsServerStaffRole: {
         kind: "string",

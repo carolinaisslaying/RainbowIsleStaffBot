@@ -10,6 +10,7 @@ import {
     openDepartments,
     reconcileDepartmentSpans,
     recordedDepartments,
+    scopeDepartments,
     scopeTier,
     teamsPhrase,
     type Department
@@ -62,6 +63,18 @@ describe("membershipOf", () => {
         expect([...membership.leads]).toEqual(["community"]);
     });
 
+    it("puts a Lead in the department they lead, with or without its base role", () => {
+        const membership = membershipOf(member(["modlead"]), config);
+        expect(membership.tier).toBe("lead");
+        expect([...membership.departments]).toEqual(["moderation"]);
+    });
+
+    it("gives no Lead to a department the bot does not know", () => {
+        const membership = membershipOf(member(["comlead"]), { ...config, communityDepartmentRole: "" });
+        expect(membership.tier).toBe("none");
+        expect(membership.leads.size).toBe(0);
+    });
+
     it("keeps an Executive an Executive whatever else they hold", () => {
         expect(membershipOf(member(["exec", "com"]), config).tier).toBe("executive");
         expect(membershipOf(member(["exec"]), config).tier).toBe("executive");
@@ -84,6 +97,33 @@ describe("membershipOf", () => {
         const effective = effectiveMembership(roles, "staff", record);
         expect([...effective.departments]).toEqual(["community"]);
         expect(effective.leads.size).toBe(0);
+    });
+});
+
+describe("scopeDepartments", () => {
+    it("is the open departments while there are any", () => {
+        const record = {
+            departments: [
+                { department: "community" as const, since: at("2026-01-01T00:00:00Z"), until: null },
+                { department: "moderation" as const, since: at("2026-01-01T00:00:00Z"), until: at("2026-03-01T00:00:00Z") }
+            ]
+        };
+        expect([...scopeDepartments(record)]).toEqual(["community"]);
+    });
+
+    it("is what somebody last left, once they are in none", () => {
+        const record = {
+            departments: [
+                { department: "moderation" as const, since: at("2026-01-01T00:00:00Z"), until: at("2026-03-01T00:00:00Z") },
+                { department: "appeals" as const, since: at("2026-01-01T00:00:00Z"), until: at("2026-06-01T00:00:00Z") },
+                { department: "community" as const, since: at("2026-02-01T00:00:00Z"), until: at("2026-06-01T00:00:00Z") }
+            ]
+        };
+        expect([...scopeDepartments(record)].sort()).toEqual(["appeals", "community"]);
+    });
+
+    it("reads a legacy record as Moderation", () => {
+        expect([...scopeDepartments({})]).toEqual(["moderation"]);
     });
 });
 

@@ -87,9 +87,11 @@ export function departmentsFromRoles(roles: RoleHolder, config: RoleConfig): Set
     return held;
 }
 
+/** Departments somebody leads. A department the bot does not know has no Leads. */
 export function leadsFromRoles(roles: RoleHolder, config: RoleConfig): Set<Department> {
     const leads = new Set<Department>();
     for (const department of DEPARTMENTS) {
+        if (!departmentEnabled(config, department)) continue;
         if (leadRolesFor(config, department).some((role) => roles.has(role))) leads.add(department);
     }
     return leads;
@@ -111,6 +113,24 @@ export function departmentOfRole(config: Pick<StaffBotConfig, DepartmentKey>, ro
 export function openDepartments(staff: { departments?: DepartmentSpan[] | null }): Set<Department> {
     if (!staff.departments) return new Set<Department>(["moderation"]);
     return new Set(staff.departments.filter((span) => !span.until).map((span) => span.department));
+}
+
+/**
+ * The departments that decide which Leads may read somebody's record: the ones
+ * they are in now, or, once they are in none, the ones they last left. A
+ * retired member's warnings stay readable by the Leads who led them.
+ */
+export function scopeDepartments(staff: { departments?: DepartmentSpan[] | null }): Set<Department> {
+    const open = openDepartments(staff);
+    if (open.size > 0 || !staff.departments) return open;
+    const closedAt = staff.departments
+        .map((span) => span.until?.getTime() ?? 0)
+        .reduce((latest, time) => Math.max(latest, time), 0);
+    return new Set(
+        staff.departments
+            .filter((span) => (span.until?.getTime() ?? 0) === closedAt)
+            .map((span) => span.department)
+    );
 }
 
 export function inDepartment(staff: { departments?: DepartmentSpan[] | null }, department: Department): boolean {

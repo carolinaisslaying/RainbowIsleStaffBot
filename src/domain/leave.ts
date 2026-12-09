@@ -384,12 +384,12 @@ function lapsePendingExtension(leave: LeaveDoc, at: Date): Record<string, unknow
         : {};
 }
 
-/** Approved leave whose start date has arrived but which is not yet active. */
 /** Every leave running now, for boot reconciliation. */
 export async function listActiveLeave(): Promise<LeaveDoc[]> {
     return collections.leave().find({ status: "active" }).toArray();
 }
 
+/** Approved leave whose start date has arrived but which is not yet active. */
 export async function leaveDueToActivate(at = new Date()): Promise<LeaveDoc[]> {
     return collections
         .leave()

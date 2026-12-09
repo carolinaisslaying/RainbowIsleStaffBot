@@ -180,8 +180,9 @@ db.staff.deleteOne({ _id: id });
 Which departments somebody has been in, and when, lives on the staff record as
 `departments`, so it goes with `db.staff.deleteOne` too.
 `departmentParticipation` holds one row per Community ticket or appeal channel
-a member posted in, per week: who posted where, never what. Rows prune
-themselves after twelve weeks, so an old request may find none.
+a member posted in, per week. It records the channel, never what they wrote.
+The weekly close deletes rows older than twelve weeks, so a request about an
+older week may find none.
 
 The saved Staff of the Week colour lives on the staff record, so it goes with
 `db.staff.deleteOne` above; the late-change notice receipts carry the staff ID

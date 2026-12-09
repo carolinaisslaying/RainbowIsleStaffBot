@@ -586,8 +586,8 @@ export function devStatusCard(input: {
         );
     } else if (input.teamCheck?.departments?.length) {
         teamLines.push(
-            `❗ **Nobody was moved.** Too many would leave ${input.teamCheck.departments.join(" and ")} ` +
-                "at once, which looks like a fault rather than a decision: " +
+            `❗ **Nobody was moved.** This many leaving ${input.teamCheck.departments.join(" and ")} ` +
+                "at once usually means a role was deleted or changed: " +
                 `${input.teamCheck.names.join(", ")}.`
         );
     } else if (input.teamCheck) {

@@ -1,5 +1,6 @@
-import { assertAppealsRoleHierarchy } from "../discord/client.js";
 import { SlashCommandBuilder, MessageFlags } from "discord.js";
+import { assertAppealsRoleHierarchy } from "../discord/client.js";
+import { DEPARTMENT_LABEL } from "../domain/departments.js";
 import { ObjectId } from "mongodb";
 import { assessmentSummaryLine } from "../domain/review.js";
 import type { Command } from "./types.js";
@@ -178,7 +179,12 @@ export const devCommand: Command = {
                 for (const id of block.discordIds) {
                     names.push(await staffDisplayName(client, fresh, id, `<@${id}>`));
                 }
-                teamCheck = { kind: "threshold", names, roster: block.roster, departments: block.departments };
+                teamCheck = {
+                    kind: "threshold",
+                    names,
+                    roster: block.roster,
+                    departments: block.departments?.map((department) => DEPARTMENT_LABEL[department])
+                };
             }
             await respond(
                 interaction,
@@ -200,9 +206,8 @@ export const devCommand: Command = {
                                   {
                                       key: "appealsServerStaffRole",
                                       text:
-                                          "Leave cannot take or give back Appeals roles in the appeals " +
-                                          "server: the bot is not there, lacks Manage Roles, or sits below " +
-                                          "a role it manages."
+                                          "Leave can't take or give back roles in the appeals server. The " +
+                                          "bot isn't there, lacks Manage Roles, or sits below a role it manages."
                                   }
                               ])
                     ].map((warning) => ({ key: String(warning.key), text: warning.text })),

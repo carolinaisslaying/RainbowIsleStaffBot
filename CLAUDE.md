@@ -208,73 +208,78 @@ nickname, falls back to the public guild's, then to a caller-supplied last resor
 guild, and its name is the community nickname rather than the one the staff room uses. That was
 the bug: one person appeared under two different names depending on which card they were on.
 
-**Three departments, one team.** Moderation, Community and Appeals (`domain/departments.ts`). Being
-staff is holding one of the three department roles in the public guild, or an Executive role;
-`membershipOf` (`domain/permissions.ts`) answers `{tier, departments, leads}` together and `tierOf` is
-its tier. A Lead is a Lead of a department (`leadRoles` is Moderation's, beside `communityLeadRoles`
-and `appealsLeadRoles`), and leads only there: `scopeTier` reads a Lead as staff outside their own
-department, and `leadReaches` lets a Lead see a member they share a department with. That is how a
-Community Leader reads a member in Moderation and Community in full and does not see one in
-Moderation alone, and `/leave list` follows the same rule. An Executive with no department role
-records as Moderation (`recordedDepartments`). Commands and subcommands carry `departments`, folded
-by intersection with the command's own (`requirementsFor`), and Executives pass every one: `/shift`,
-`/stats`, and the ring settings are Moderation's, while leave, warnings and Staff of the Week are
-everybody's. The face onboarding gate is Moderation's too, and the toolbar draws no ring for
-somebody outside it.
+**Three departments, one team.** Moderation, Community and Appeals (`domain/departments.ts`). A
+member is staff if they hold a department role or an Executive role in the public guild.
+`membershipOf` (`domain/permissions.ts`) returns `{tier, departments, leads}` in one call, and
+`tierOf` is its tier. Each department has its own Lead roles: `leadRoles` for Moderation, then
+`communityLeadRoles` and `appealsLeadRoles`. A Lead counts as in the department they lead, with or
+without its base role, because Moderation Leads have always been assessed. `scopeTier` reads a Lead
+as plain staff outside their own department. `leadReaches` lets a Lead read the record of anybody
+who shares a department with them, so a Community Leader sees a member in Moderation and Community
+and not one in Moderation alone. `/leave list` and `/warnings view` both use it. For somebody off
+the team, `scopeDepartments` uses the departments they last left, so their old Leads can still read
+their warnings. An Executive with no department role records as Moderation
+(`recordedDepartments`).
 
-`StaffDoc.departments` keeps a span per department (`since`, `until`), so moving between departments
-keeps somebody continuous on the team: `reconcileDepartmentSpans` closes what they lost and opens
-what they gained, and `syncDepartments` writes and audits it. **A record without the field reads as
-Moderation**, which is every record written before departments existed, so nothing needed a
-migration and `openDepartmentFilter` carries the same rule into Mongo. The first sweep after an
-upgrade writes the field for everybody through the retirement plan's `moving` list, and a legacy
-record is never counted as an exit.
+Commands and subcommands carry `departments`, and `requirementsFor` keeps the intersection of the
+two. Executives pass every rule. `/shift`, `/stats` and the ring settings are Moderation's; leave,
+warnings and Staff of the Week are open to everybody. Only moderators are asked to pick a ring
+face, and the toolbar draws no ring for anybody else.
+
+`StaffDoc.departments` keeps one span per department (`since`, `until`), so a member who moves
+between departments stays continuous on the team. `reconcileDepartmentSpans` closes the spans for
+departments they lost and opens new ones, and `syncDepartments` writes and audits the result. **A
+record with no `departments` field reads as Moderation.** Every record written before departments
+existed looks like that, so nothing needed a migration, and `openDepartmentFilter` applies the same
+rule in Mongo. The first sweep after an upgrade fills the field in through the retirement plan's
+`moving` list, and never counts a legacy record as an exit.
 
 **Minutes, rings, reviews and the leaderboard are Moderation's alone.** `listModerationStaff` is the
 roster for all of them: the fortnight assessment and its reminder, the leaderboard and its log, empty
-rollups, the team recap's head count, notifications and `/dev`. `listActiveStaff` is everybody, and is
-for leave, warnings, retirement and Staff of the Week. `test/departmentRosters.test.ts` holds an
-allowlist of the files that may call it, because one missed switch puts a Community member on the
-leaderboard at zero minutes. Leaving Moderation mid-fortnight takes somebody out of that fortnight's
-assessment exactly as retiring does; `/coverage member` skips the hours after their Moderation span
-closed (`departmentClosedSpans`).
+rollups, the team recap's head count, notifications and `/dev`. `listActiveStaff` returns everybody,
+for leave, warnings, retirement and Staff of the Week. `test/departmentRosters.test.ts` lists the
+files allowed to call it, because one wrong call puts a Community member on the leaderboard at zero
+minutes. A member who leaves Moderation mid-fortnight drops out of that fortnight's assessment, as a
+retired member does, and `/coverage member` skips their hours after the Moderation span closed
+(`departmentClosedSpans`).
 
-**Retirement is per department, and the last department is retirement.** Losing one of two closes
-that span and nothing else (an open shift ends if the one lost was Moderation); losing the last
-retires as before. The sweep's quarter threshold applies to each department as well
-(`departmentExitsOverThreshold`), so a deleted Community role stops the sweep rather than closing
-every Community span.
+**Retirement is per department.** Losing one of two departments closes that span and nothing else,
+plus any open shift if the lost one was Moderation. Losing the last one retires the member as before.
+The sweep applies its quarter threshold to each department too (`departmentExitsOverThreshold`), so
+a deleted Community role stops the sweep instead of closing every Community span.
 
-**Leave takes every department's role and gives back the ones somebody had.** Activation stores
-`departmentsAtStart` and strips `allDepartmentRoles`; the restore hands back that set, or Moderation
-for leave that started before the field. Appeals staff also hold roles in the appeals server
-(`appealsGuildId`): leave strips the ranks they hold there (`appealsServerRankRoles`) and keeps them
-in `removedAppealsRoles`, and the restore gives those back with `appealsServerStaffRole`. Somebody
-the bot cannot find there still gets their leave, and the card says so (`appealsServerNote`). Boot
-re-strips any role somebody was handed back by hand during leave (`reconcileLeaveRoles`). Retiring
-from Appeals never touches the appeals server's roles, by the owner's choice.
+**Leave takes every department's role and gives back the ones the member had.** Activation stores
+`departmentsAtStart` and strips `allDepartmentRoles`. The restore gives back the roles for that
+set, or Moderation's for leave that started before the field existed. Appeals staff also hold roles
+in the appeals server (`appealsGuildId`). Leave strips the ranks they hold there
+(`appealsServerRankRoles`), keeps them in `removedAppealsRoles`, and gives them back with
+`appealsServerStaffRole` at the end. If the bot cannot find the member there, the leave still goes
+ahead and the card says what to do by hand (`appealsServerNote`). At boot, `reconcileLeaveRoles`
+strips again any role somebody was handed back by hand during leave. Retiring from Appeals never
+touches the appeals server's roles; the owner decided that.
 
-**Tickets and appeals are counted by who posted where, never by what.** `departmentParticipation`
-holds one row per member, week and channel: a Community ticket is a channel under `ticketCategoryId`
-whose name starts with one of `communityTicketPrefixes`, and an appeal is any channel under one of
-`appealsCategoryIds` in the appeals server (`participationDepartment`, `domain/participation.ts`).
-The channel's name is read once, when the message arrives, so a ticket renamed on close credits
-nobody afterwards and nothing is ever taken back. Only somebody in that department is credited
-(`creditable`): a moderator answering a Community ticket is not. A message in the appeals server
-credits participation and nothing else, never minutes, demand or the shift reminder. The bot reads
-no message content for this and needs none. The count is for Executives choosing Staff of the Week
-and feeds no rule: not the draw, not eligibility, not a warning. A count whose keys are empty is
-**off**, and every card says "Not counted." rather than drawing everybody at zero, which would read
-as nobody doing anything. Rows are pruned at week close after twelve weeks.
+**The bot counts tickets and appeals by channel, and reads no message.** `departmentParticipation`
+holds one row per member, week and channel. A Community ticket is a channel under
+`ticketCategoryId` whose name starts with one of `communityTicketPrefixes`. An appeal is any channel
+under one of `appealsCategoryIds` in the appeals server. `participationDepartment`
+(`domain/participation.ts`) decides which, once, from the channel's name when the message arrives.
+A ticket renamed on close credits nobody after the rename, and the bot never takes credit back.
+`creditable` only credits members of that department, so a moderator answering a Community ticket
+gets nothing. A message in the appeals server feeds this count and nothing else: no minutes, no
+demand, no shift reminder. The bot needs no message content for any of it. The count is for
+Executives choosing Staff of the Week, and no rule reads it: not the draw, not eligibility, not a
+warning. With any of its keys empty, a count is **off**, and every card says "Not counted." instead
+of drawing everybody at zero. The weekly close deletes rows older than twelve weeks.
 
-**Staff of the Week is open to every department, and the draw is Moderation's.** `drawPool` takes the
-moderators explicitly rather than trusting that only they can reach `weeklyTargetMinutes`, so
-Community and Appeals members win only when an Executive picks them. The reminder lists the top three
-of each department under its emoji (`DEPARTMENT_EMOJI`, `render/emoji.ts`): minutes for Moderation,
-tickets and appeals for the others. `/sotw view` lists everybody who can be picked under each,
-nothing-counted last and tagged with their other departments; the `/sotw set` confirmation gives what
-they took part in rather than minutes (`lastWeekSummary`). A department whose role is unset draws no
-heading. The holder's DM, the handoff notice and the team recap name no department.
+**Anybody can be Staff of the Week; only moderators are drawn.** `drawPool` takes the set of
+moderators as an argument instead of trusting that only they can reach `weeklyTargetMinutes`, so
+Community and Appeals members win only when an Executive picks them. The reminder lists the top
+three of each department under its emoji (`DEPARTMENT_EMOJI`, `render/emoji.ts`), by minutes for
+Moderation and by tickets or appeals for the others. `/sotw view` lists everybody who can be picked
+under each department, nothing-counted last, tagged with their other departments. The `/sotw set`
+confirmation shows what a pick took part in instead of minutes (`lastWeekSummary`). A department
+whose role is unset gets no heading. The holder's DM, the handoff notice and the team recap name no
+department.
 
 **The leaderboard is public unless somebody's copy is not.** `leaderboardVisibility`
 (`domain/leaderboard.ts`) decides: a Lead or Executive sees hidden members flagged, and a hidden

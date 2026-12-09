@@ -1,5 +1,5 @@
-import { leadReaches, openDepartments } from "../domain/departments.js";
 import { SlashCommandBuilder } from "discord.js";
+import { leadReaches, scopeDepartments } from "../domain/departments.js";
 import type { Command, CommandContext } from "./types.js";
 import { fetchPublicMember, isLeadOrAbove, resolveTier } from "../domain/permissions.js";
 import { conductWarningPermitted } from "../domain/conduct.js";
@@ -83,12 +83,12 @@ async function viewWarnings({ client, config, interaction, staff, tier, membersh
     // A Lead reads the record of somebody in a department they lead, and all
     // of it: warnings belong to the person, not to the department they were
     // in when one was issued.
-    if (other && !leadReaches(tier, membership.leads, openDepartments(subject))) {
+    if (other && !leadReaches(tier, membership.leads, scopeDepartments(subject))) {
         await respond(
             interaction,
             errorCard(
-                `<@${subject.discordId}> is not in a department you lead, so their warnings are ` +
-                    "for Executives and their own Leads."
+                `<@${subject.discordId}> is not in a department you lead. Their own Leads and the ` +
+                    "Executives can read their warnings."
             )
         );
         return;

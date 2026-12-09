@@ -1,9 +1,9 @@
-import { leadReaches, openDepartments } from "../domain/departments.js";
 import {
     SlashCommandBuilder,
     type ButtonInteraction,
     type ChatInputCommandInteraction
 } from "discord.js";
+import { leadReaches, scopeDepartments } from "../domain/departments.js";
 import { ContainerBuilder } from "discord.js";
 import type { Command } from "./types.js";
 import {
@@ -213,7 +213,7 @@ export const leaveCommand: Command = {
         const records = [];
         for (const record of await currentAndUpcomingLeave()) {
             const subject = await findStaffById(record.staffId);
-            if (isExecutive || (subject && leadReaches(tier, membership.leads, openDepartments(subject)))) {
+            if (isExecutive || (subject && leadReaches(tier, membership.leads, scopeDepartments(subject)))) {
                 records.push(record);
             }
         }

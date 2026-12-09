@@ -85,8 +85,7 @@ export async function assertRoleHierarchy(
         return false;
     }
 
-    const appealsOk = await assertAppealsRoleHierarchy(client, config);
-    return blocked.length === 0 && appealsOk;
+    return blocked.length === 0;
 }
 
 /**

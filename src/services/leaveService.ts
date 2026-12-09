@@ -709,10 +709,10 @@ async function stripAppealsRoles(
 
     const read = await readMember(client, config.appealsGuildId, staff.discordId);
     if (read.kind === "absent") {
-        return { ...none, note: "They are not in the appeals server, so no roles were taken there." };
+        return { ...none, note: "They are not in the appeals server, so the bot took no roles there." };
     }
     if (read.kind === "unknown") {
-        return { ...none, note: "The appeals server could not be reached, so take their roles there by hand." };
+        return { ...none, note: "The bot could not reach the appeals server. Take their roles there by hand." };
     }
     const planned = planLeaveRoleRemoval(
         new Set(read.member.roles.cache.map((role) => role.id)),
@@ -727,8 +727,8 @@ async function stripAppealsRoles(
     }
     const note =
         failed.length > 0
-            ? `${failed.length === 1 ? "A role" : `${failed.length} roles`} in the appeals server could not be ` +
-              "taken, so take them by hand."
+            ? `The bot could not take ${failed.length === 1 ? "one role" : `${failed.length} roles`} in the ` +
+              "appeals server. Take them by hand."
             : null;
     return { removed, note, member: read.member };
 }
@@ -752,10 +752,10 @@ async function restoreAppealsRoles(
 
     const read = await readMember(client, config.appealsGuildId, staff.discordId);
     if (read.kind === "absent") {
-        return removed.length > 0 ? "They are no longer in the appeals server, so nothing was given back there." : null;
+        return removed.length > 0 ? "They have left the appeals server, so the bot gave nothing back there." : null;
     }
     if (read.kind === "unknown") {
-        return "The appeals server could not be reached, so give their roles back there by hand.";
+        return "The bot could not reach the appeals server. Give their roles back there by hand.";
     }
     const existing = (await appealsGuildRoleIds(client, config)) ?? new Set<string>();
     const plan = planRoleRestore(wanted, existing);
@@ -764,7 +764,7 @@ async function restoreAppealsRoles(
         if (!(await addRole(read.member, roleId, "Leave ended", staff._id))) failed += 1;
     }
     return failed > 0
-        ? `${failed === 1 ? "A role" : `${failed} roles`} in the appeals server did not come back, so give ` +
-              "them back by hand."
+        ? `The bot could not give back ${failed === 1 ? "one role" : `${failed} roles`} in the appeals ` +
+              "server. Give them back by hand."
         : null;
 }

@@ -123,8 +123,10 @@ export function membershipOf(member: GuildMember | null, config: StaffBotConfig)
     // every leaderboard after the role was gone.
     if (member.user.bot) return { ...NOBODY, departments: new Set(), leads: new Set() };
     const roles = member.roles.cache;
-    const departments = departmentsFromRoles(roles, config);
     const leads = leadsFromRoles(roles, config);
+    // Leading a department is being in it, with or without its base role:
+    // a Moderation Lead has always been assessed and on the leaderboard.
+    const departments = new Set([...departmentsFromRoles(roles, config), ...leads]);
     let tier: Tier = "none";
     if (hasAnyRole(member, config.executiveRoles)) tier = "executive";
     else if (leads.size > 0) tier = "lead";

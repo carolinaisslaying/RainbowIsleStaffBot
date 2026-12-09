@@ -171,7 +171,7 @@ export async function beginShift(
     if (!inDepartment(staff, "moderation")) {
         return {
             ok: false,
-            card: noticeCard("Shifts are for the Moderation team", "There is nothing to start here.", {
+            card: noticeCard("Shifts are for the Moderation team", "You aren't in Moderation, so you have no shift to start.", {
                 ephemeral: true
             })
         };

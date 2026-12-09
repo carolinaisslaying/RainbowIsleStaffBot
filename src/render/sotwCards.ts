@@ -204,8 +204,8 @@ export function viewCard(input: {
         input.history.length > 0 ? input.history.join("\n") : "Nothing recorded yet.",
         "### Can be picked next week",
         standingsText(input.eligible, { tagged: true }),
-        "-# Figures are this week's so far: minutes for Moderation, tickets and appeals taken part in " +
-            `for the others. The weekly minimum is ${input.target} minutes.`
+        "-# This week so far: minutes for Moderation, and tickets or appeals taken part in for Community " +
+            `and Appeals. The weekly minimum is ${input.target} minutes.`
     ];
     return {
         components: [new ContainerBuilder().setAccentColor(COLOUR.staffOfWeek).addTextDisplayComponents(text(lines.join("\n")))],

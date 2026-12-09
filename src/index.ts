@@ -2,7 +2,7 @@ import { Events } from "discord.js";
 import { assertEnvironment, env } from "./config/env.js";
 import { connectDatabase, closeDatabase } from "./db/client.js";
 import { ensureConfigDocument, loadConfig } from "./config/guildConfig.js";
-import { assertRoleHierarchy, createClient } from "./discord/client.js";
+import { assertAppealsRoleHierarchy, assertRoleHierarchy, createClient } from "./discord/client.js";
 import { cacheGuildNames } from "./discord/guildNames.js";
 import { registerCommands } from "./commands/index.js";
 import { registerInteractionHandler } from "./events/interactionCreate.js";
@@ -71,6 +71,14 @@ async function main(): Promise<void> {
                     "Role changes WILL fail until this is fixed. Move the bot's role above " +
                     "every managed role, or correct the role IDs with /config set. " +
                     "The bot is still running so that /config is reachable."
+            );
+        }
+        // The appeals server only matters to leave, so a fault there is logged
+        // and the rest of the bot carries on.
+        if (!(await assertAppealsRoleHierarchy(client, config))) {
+            log.error(
+                "Leave can't take or give back roles in the appeals server until the bot is " +
+                    "there with Manage Roles, above every role it manages."
             );
         }
 

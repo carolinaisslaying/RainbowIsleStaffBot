@@ -436,7 +436,7 @@ describe("the appeals server", () => {
         const card = leaveRequestCard({
             ...base,
             status: "active",
-            appealsServerNote: "They are not in the appeals server, so no roles were taken there."
+            appealsServerNote: "They are not in the appeals server, so the bot took no roles there."
         });
         const json = JSON.stringify(card.components);
         expect(json).toContain("Appeals server:");

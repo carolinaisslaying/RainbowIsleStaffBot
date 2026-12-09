@@ -519,7 +519,7 @@ async function routeButton(client: Client, interaction: import("discord.js").But
                         (moderator
                             ? "-# Display only: your totals, rings, leaderboard position and " +
                               "fortnight review run on the same weeks as everyone else's."
-                            : "-# Leave dates are read and shown in it."),
+                            : "-# Your leave dates are read and shown in this zone."),
                     { colour: COLOUR.approved, emoji: EMOJI.clock }
                 )
             ) as never
