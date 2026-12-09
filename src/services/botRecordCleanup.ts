@@ -54,6 +54,7 @@ async function removeRecord(record: StaffDoc): Promise<boolean> {
         weeklyStats: await collections.weeklyStats().countDocuments(byStaff),
         shifts: await collections.shifts().countDocuments(byStaff),
         activityDays: await collections.activityDays().countDocuments(byStaff),
+        departmentParticipation: await collections.departmentParticipation().countDocuments(byStaff),
         deliveries: await collections.deliveries().countDocuments(deliveries)
     };
 
@@ -81,6 +82,7 @@ async function removeRecord(record: StaffDoc): Promise<boolean> {
     await collections.weeklyStats().deleteMany(byStaff);
     await collections.shifts().deleteMany(byStaff);
     await collections.activityDays().deleteMany(byStaff);
+    await collections.departmentParticipation().deleteMany(byStaff);
     await collections.deliveries().deleteMany(deliveries);
     await collections.staff().deleteOne({ _id: staffId });
     forgetStaffLookup(record.discordId);

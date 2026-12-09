@@ -129,7 +129,8 @@ that a later `/admin recompute` cannot rebuild and will not remove:
 4. `weeklyStats`
 5. `shifts`
 6. `activityDays`
-7. `staff`
+7. `departmentParticipation`
+8. `staff`
 
 ## Full purge of one staff member
 
@@ -172,8 +173,15 @@ db.staffOfWeek.updateMany({}, { $pull: { "events.$[].detail.pool": { staffId: id
 db.weeklyStats.deleteMany({ staffId: id });
 db.shifts.deleteMany({ staffId: id });
 db.activityDays.deleteMany({ staffId: id });
+db.departmentParticipation.deleteMany({ staffId: id });
 db.staff.deleteOne({ _id: id });
 ```
+
+Which departments somebody has been in, and when, lives on the staff record as
+`departments`, so it goes with `db.staff.deleteOne` too.
+`departmentParticipation` holds one row per Community ticket or appeal channel
+a member posted in, per week: who posted where, never what. Rows prune
+themselves after twelve weeks, so an old request may find none.
 
 The saved Staff of the Week colour lives on the staff record, so it goes with
 `db.staff.deleteOne` above; the late-change notice receipts carry the staff ID
@@ -206,6 +214,7 @@ const id = db.staff.findOne({ discordId: "PUT_DISCORD_ID_HERE" })._id;
 db.activityDays.deleteMany({ staffId: id });
 db.weeklyStats.deleteMany({ staffId: id });
 db.shifts.deleteMany({ staffId: id });
+db.departmentParticipation.deleteMany({ staffId: id });
 ```
 
 Leave the `staff` document in place. Assessments and warnings are decisions
@@ -266,7 +275,8 @@ const id = ObjectId("PUT_STAFF_ID_HERE");
     "leave",
     "weeklyStats",
     "shifts",
-    "activityDays"
+    "activityDays",
+    "departmentParticipation"
 ].forEach((name) => print(name, db[name].countDocuments({ staffId: id })));
 print("staff", db.staff.countDocuments({ _id: id }));
 [
