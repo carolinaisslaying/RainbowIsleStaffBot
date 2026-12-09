@@ -3,8 +3,11 @@ import { readMember } from "../discord/roles.js";
 import type { StaffBotConfig } from "../config/guildConfig.js";
 import type { StaffDoc } from "../db/types.js";
 import { pendingOrApprovedLeaveFor } from "../domain/leave.js";
-import { isBootstrapAdmin, tierOf, wearsOnLeaveRole } from "../domain/permissions.js";
+import { isBootstrapAdmin, membershipOf, wearsOnLeaveRole } from "../domain/permissions.js";
+import { openDepartments, type Department } from "../domain/departments.js";
 import {
+    departmentExitsOverThreshold,
+    departmentPlan,
     isOnLeaveNow,
     leaveCloseDue,
     retirementAction,
@@ -13,7 +16,7 @@ import {
     type MemberReading,
     type RetirementAction
 } from "../domain/retirement.js";
-import { listAllStaff, listRetiredStaff, retireStaff, returnStaff } from "../domain/staff.js";
+import { listAllStaff, listRetiredStaff, retireStaff, returnStaff, syncDepartments } from "../domain/staff.js";
 import { cancelLeave, endLeave } from "./leaveService.js";
 import { finishShift } from "./shiftService.js";
 import { refreshToolbarSoon, removeToolbar } from "./toolbarService.js";
@@ -33,7 +36,13 @@ const CLOSED_LEAVE_REASON = "No longer on the team.";
 
 export type SweepBlock =
     | { kind: "roles"; reason: string }
-    | { kind: "threshold"; discordIds: string[]; roster: number };
+    | {
+          kind: "threshold";
+          discordIds: string[];
+          roster: number;
+          /** Departments a sweep would empty too fast, when that is what stopped it. */
+          departments?: Department[];
+      };
 
 export type SweepOutcome = {
     retired: number;
@@ -48,27 +57,51 @@ export function sweepBlock(): SweepBlock | null {
     return lastBlock;
 }
 
+interface Decision {
+    action: RetirementAction;
+    /** What the record's departments should become, or null to leave them. */
+    departments: Set<Department> | null;
+}
+
 async function decide(
     config: StaffBotConfig,
     staff: StaffDoc,
     reading: MemberReading,
     member: GuildMember | null,
     now: Date
-): Promise<RetirementAction> {
+): Promise<Decision> {
+    const membership = membershipOf(member, config);
     const resolved: MemberReading =
-        reading.kind === "present"
-            ? { kind: "present", hasTier: tierOf(member, config) !== "none" }
-            : reading;
-    return retirementAction({
-        active: staff.active,
-        seeded: isBootstrapAdmin(staff.discordId),
-        onLeave: isOnLeaveNow(
-            await pendingOrApprovedLeaveFor(staff._id),
-            wearsOnLeaveRole(member, config),
-            now
-        ),
-        reading: resolved
-    });
+        reading.kind === "present" ? { kind: "present", hasTier: membership.tier !== "none" } : reading;
+    const seeded = isBootstrapAdmin(staff.discordId);
+    const onLeave = isOnLeaveNow(
+        await pendingOrApprovedLeaveFor(staff._id),
+        wearsOnLeaveRole(member, config),
+        now
+    );
+    const action = retirementAction({ active: staff.active, seeded, onLeave, reading: resolved });
+    // Retiring closes every department; anything else follows the roles.
+    const departments =
+        action.kind === "retire"
+            ? new Set<Department>()
+            : departmentPlan({
+                  seeded,
+                  onLeave,
+                  reading: resolved,
+                  tier: membership.tier,
+                  held: membership.departments
+              });
+    return { action, departments };
+}
+
+/** Whether a plan moves somebody's departments at all. */
+function departmentsMove(staff: StaffDoc, planned: Set<Department> | null): boolean {
+    if (!planned) return false;
+    const open = openDepartments(staff);
+    if (!staff.departments) return true;
+    if (open.size !== planned.size) return true;
+    for (const department of planned) if (!open.has(department)) return true;
+    return false;
 }
 
 /**
@@ -129,9 +162,19 @@ async function apply(
     client: Client,
     config: StaffBotConfig,
     staff: StaffDoc,
-    action: RetirementAction,
+    decision: Decision,
     now: Date
 ): Promise<void> {
+    const { action } = decision;
+    if (decision.departments && departmentsMove(staff, decision.departments)) {
+        const moved = await syncDepartments(staff, decision.departments, now);
+        // Somebody who left Moderation and stayed on the team has no shift to
+        // keep open and no rings for the toolbar to draw.
+        if (moved.closed.includes("moderation") && action.kind !== "retire") {
+            await closeShift(client, config, staff, now);
+        }
+        if (moved.opened.length > 0 || moved.closed.length > 0) refreshToolbarSoon(client, staff._id);
+    }
     if (action.kind === "retire") {
         const retired = await retireStaff(staff._id, action.cause, now);
         if (retired) {
@@ -166,7 +209,15 @@ export async function applyLiveReading(
     const reading: MemberReading = member
         ? { kind: "present", hasTier: false }
         : { kind: "absent" };
-    await apply(client, config, staff, await decide(config, staff, reading, member, now), now);
+    const decision = await decide(config, staff, reading, member, now);
+    if (decision.departments && departmentsMove(staff, decision.departments)) {
+        log.info(
+            `Departments for ${staff._id.toHexString()}: ` +
+                `${[...openDepartments(staff)].join(", ") || "none"} -> ` +
+                `${[...decision.departments].join(", ") || "none"}`
+        );
+    }
+    await apply(client, config, staff, decision, now);
 }
 
 /**
@@ -188,7 +239,7 @@ export async function runRetirementSweep(
     }
 
     // Coming back is safe whatever is wrong with the retirements.
-    for (const staff of plan.returning) await apply(client, config, staff, { kind: "return" }, now);
+    for (const { staff, decision } of plan.returning) await apply(client, config, staff, decision, now);
 
     if (plan.block && !options.pastThreshold) {
         lastBlock = plan.block;
@@ -199,7 +250,8 @@ export async function runRetirementSweep(
         return { retired: 0, returned: plan.returning.length, block: plan.block };
     }
 
-    for (const { staff, action } of plan.retiring) await apply(client, config, staff, action, now);
+    for (const { staff, decision } of plan.retiring) await apply(client, config, staff, decision, now);
+    for (const { staff, decision } of plan.moving) await apply(client, config, staff, decision, now);
 
     // Finishes anything a failure left behind on an earlier retirement.
     for (const staff of await listRetiredStaff()) await closeShift(client, config, staff, now);
@@ -217,40 +269,68 @@ export async function planRetirementSweep(
     now = new Date()
 ): Promise<{
     block: SweepBlock | null;
-    retiring: { staff: StaffDoc; action: RetirementAction }[];
-    returning: StaffDoc[];
+    retiring: { staff: StaffDoc; decision: Decision }[];
+    returning: { staff: StaffDoc; decision: Decision }[];
+    /** On the team either side, with their departments changing. */
+    moving: { staff: StaffDoc; decision: Decision }[];
 }> {
     const guild = await client.guilds.fetch(config.publicGuildId);
     const problem = staffRolesProblem(config, new Set((await guild.roles.fetch()).keys()));
     if (problem) {
-        return { block: { kind: "roles", reason: problem }, retiring: [], returning: [] };
+        return { block: { kind: "roles", reason: problem }, retiring: [], returning: [], moving: [] };
     }
 
     const everyone = await listAllStaff();
-    const retiring: { staff: StaffDoc; action: RetirementAction }[] = [];
-    const returning: StaffDoc[] = [];
+    const retiring: { staff: StaffDoc; decision: Decision }[] = [];
+    const returning: { staff: StaffDoc; decision: Decision }[] = [];
+    const moving: { staff: StaffDoc; decision: Decision }[] = [];
+    const exits: Department[] = [];
+    const exiting = new Set<string>();
+    const openCounts: Partial<Record<Department, number>> = {};
     for (const staff of everyone) {
+        if (staff.active) {
+            for (const department of openDepartments(staff)) {
+                openCounts[department] = (openCounts[department] ?? 0) + 1;
+            }
+        }
         const read = await readMember(client, guild.id, staff.discordId);
         const member = read.kind === "present" ? read.member : null;
         const reading: MemberReading =
             read.kind === "present" ? { kind: "present", hasTier: false } : read;
-        const action = await decide(config, staff, reading, member, now);
-        if (action.kind === "retire") retiring.push({ staff, action });
-        if (action.kind === "return") returning.push(staff);
+        const decision = await decide(config, staff, reading, member, now);
+        if (decision.action.kind === "retire") retiring.push({ staff, decision });
+        else if (decision.action.kind === "return") returning.push({ staff, decision });
+        else if (departmentsMove(staff, decision.departments)) moving.push({ staff, decision });
+
+        // A record written before departments existed is only being filled
+        // in, not leaving anything, so it never counts as an exit.
+        if (staff.active && staff.departments && decision.departments) {
+            for (const department of openDepartments(staff)) {
+                if (!decision.departments.has(department)) {
+                    exits.push(department);
+                    if (decision.action.kind !== "retire") exiting.add(staff.discordId);
+                }
+            }
+        }
     }
 
     const roster = everyone.filter(
         (staff) => staff.active && !isBootstrapAdmin(staff.discordId)
     ).length;
-    return {
-        block: sweepOverThreshold(retiring.length, roster)
+    const emptied = departmentExitsOverThreshold(exits, openCounts);
+    const overRoster = sweepOverThreshold(retiring.length, roster);
+    const block: SweepBlock | null =
+        overRoster || emptied.length > 0
             ? {
                   kind: "threshold",
-                  discordIds: retiring.map(({ staff }) => staff.discordId),
-                  roster
+                  discordIds: [
+                      ...new Set([...retiring.map(({ staff }) => staff.discordId), ...exiting])
+                  ],
+                  roster,
+                  ...(emptied.length > 0 ? { departments: emptied } : {})
               }
-            : null,
-        retiring,
-        returning
-    };
+            : null;
+    // Over the threshold, department moves wait with the retirements: a
+    // deleted Community role is the same fault as a deleted Moderation one.
+    return { block, retiring, returning, moving };
 }

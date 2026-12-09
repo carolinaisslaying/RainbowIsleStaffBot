@@ -59,14 +59,18 @@ export async function handleRetireButton(
         return;
     }
 
-    if (action === "ask" || Number(count) !== plan.retiring.length) {
+    if (action === "ask" || Number(count) !== plan.retiring.length + plan.moving.length) {
         const names = [];
         for (const { staff } of plan.retiring) {
             names.push(
                 await staffDisplayName(client, config, staff.discordId, `<@${staff.discordId}>`)
             );
         }
-        await interaction.editReply(sendOptions(retireConfirmCard(names)) as never);
+        const moving = [];
+        for (const { staff } of plan.moving) {
+            moving.push(await staffDisplayName(client, config, staff.discordId, `<@${staff.discordId}>`));
+        }
+        await interaction.editReply(sendOptions(retireConfirmCard(names, moving)) as never);
         return;
     }
 

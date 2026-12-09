@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { Department } from "../src/domain/departments.js";
 import {
     appearsInClosedWeek,
+    departmentExitsOverThreshold,
+    departmentPlan,
     isOnLeaveNow,
     leaveCloseDue,
     LEAVE_CLOSE_DELAY_MS,
@@ -189,5 +192,67 @@ describe("closing a retired person's leave", () => {
 
     it("does not wait on a record with no date", () => {
         expect(leaveCloseDue(null, retiredAt)).toBe(true);
+    });
+});
+
+describe("departments in the retirement rules", () => {
+    const set = (...departments: Department[]) => new Set<Department>(departments);
+    const present = { kind: "present" } as const;
+
+    it("keeps somebody on the team who leaves one of two departments, and moves their record", () => {
+        const action = retirementAction({
+            active: true,
+            seeded: false,
+            onLeave: false,
+            reading: { kind: "present", hasTier: true }
+        });
+        expect(action.kind).toBe("none");
+        const plan = departmentPlan({ seeded: false, onLeave: false, reading: present, tier: "staff", held: set("community") });
+        expect([...plan!]).toEqual(["community"]);
+    });
+
+    it("retires somebody who leaves the last department, as before", () => {
+        const action = retirementAction({
+            active: true,
+            seeded: false,
+            onLeave: false,
+            reading: { kind: "present", hasTier: false }
+        });
+        expect(action).toEqual({ kind: "retire", cause: "role_removed" });
+    });
+
+    it("moves nothing while leave holds the roles, or when the lookup failed", () => {
+        expect(departmentPlan({ seeded: false, onLeave: true, reading: present, tier: "none", held: set() })).toBeNull();
+        expect(
+            departmentPlan({ seeded: false, onLeave: false, reading: { kind: "unknown" }, tier: "none", held: set() })
+        ).toBeNull();
+    });
+
+    it("closes everything for somebody who left the server", () => {
+        const plan = departmentPlan({ seeded: false, onLeave: true, reading: { kind: "absent" }, tier: "none", held: set() });
+        expect(plan?.size).toBe(0);
+    });
+
+    it("leaves a seeded administrator's record alone when their roles say nothing", () => {
+        expect(departmentPlan({ seeded: true, onLeave: false, reading: present, tier: "none", held: set() })).toBeNull();
+    });
+
+    it("stops a sweep that would empty a department, and lets one person leave a small one", () => {
+        expect(departmentExitsOverThreshold(["community", "community", "community"], { community: 4 })).toEqual([
+            "community"
+        ]);
+        expect(departmentExitsOverThreshold(["community"], { community: 2 })).toEqual([]);
+        expect(departmentExitsOverThreshold(["appeals", "appeals"], { appeals: 20 })).toEqual([]);
+    });
+
+    it("reads a deleted Community role as a fault and an unset one as nothing", () => {
+        const base = { moderationDepartmentRole: "mod", leadRoles: [], executiveRoles: [] };
+        expect(staffRolesProblem({ ...base, communityDepartmentRole: "" }, new Set(["mod"]))).toBeNull();
+        expect(staffRolesProblem({ ...base, communityDepartmentRole: "gone" }, new Set(["mod"]))).toContain(
+            "communityDepartmentRole"
+        );
+        expect(staffRolesProblem({ ...base, appealsLeadRoles: ["gone"] }, new Set(["mod"]))).toContain(
+            "appealsLeadRoles"
+        );
     });
 });

@@ -459,23 +459,29 @@ export function listeningLine(listening: { online: number; possible: number } | 
 }
 
 /** The one confirmation for retiring past the sweep's threshold. */
-export function retireConfirmCard(names: string[]): RenderedMessage {
+export function retireConfirmCard(names: string[], moving: string[] = []): RenderedMessage {
+    const total = names.length + moving.length;
+    const body =
+        names.length > 0
+            ? `### ${emojiForColour(COLOUR.adverse)} Retire ${names.length} from the team?\n` +
+              `${names.join(", ")}\n\n` +
+              "They come off every current view, their shifts end, and leave that has not " +
+              "started is cancelled, which cannot be undone. Their records stay, and they " +
+              "come back automatically if they get the role again."
+            : `### ${emojiForColour(COLOUR.adverse)} Move ${moving.length} out of a department?`;
+    const movingText =
+        moving.length > 0
+            ? `\n\n**Leaving a department and staying on the team:** ${moving.join(", ")}\n` +
+              "-# Their records follow the roles they hold now."
+            : "";
     const container = new ContainerBuilder()
         .setAccentColor(COLOUR.adverse)
-        .addTextDisplayComponents(
-            text(
-                `### ${emojiForColour(COLOUR.adverse)} Retire ${names.length} from the team?\n` +
-                    `${names.join(", ")}\n\n` +
-                    "They come off every current view, their shifts end, and leave that has not " +
-                    "started is cancelled, which cannot be undone. Their records stay, and they " +
-                    "come back automatically if they get the role again."
-            )
-        )
+        .addTextDisplayComponents(text(body + movingText))
         .addActionRowComponents(
             new ActionRowBuilder<ButtonBuilder>().addComponents(
                 new ButtonBuilder()
-                    .setCustomId(`retire:go:${names.length}`)
-                    .setLabel(`Retire ${names.length}`)
+                    .setCustomId(`retire:go:${total}`)
+                    .setLabel(names.length > 0 ? `Retire ${names.length}` : `Move ${moving.length}`)
                     .setStyle(ButtonStyle.Danger),
                 new ButtonBuilder()
                     .setCustomId("retire:cancel")
@@ -515,7 +521,10 @@ export function devStatusCard(input: {
     dangerousCommands: boolean;
     retiredCount: number;
     /** What stopped the last check of who is on the team, or null. */
-    teamCheck: { kind: "roles"; reason: string } | { kind: "threshold"; names: string[]; roster: number } | null;
+    teamCheck:
+        | { kind: "roles"; reason: string }
+        | { kind: "threshold"; names: string[]; roster: number; departments?: string[] }
+        | null;
 }): RenderedMessage {
     // Red when something is actually broken, amber when something is merely
     // unset or oddly configured, green when there is nothing to say. The
@@ -574,6 +583,12 @@ export function devStatusCard(input: {
             `❗ **Nobody is being retired:** ${input.teamCheck.reason}. Every member would look like ` +
                 "they had lost the role. Correct it with " +
                 `${cmd("config set")}.`
+        );
+    } else if (input.teamCheck?.departments?.length) {
+        teamLines.push(
+            `❗ **Nobody was moved.** Too many would leave ${input.teamCheck.departments.join(" and ")} ` +
+                "at once, which looks like a fault rather than a decision: " +
+                `${input.teamCheck.names.join(", ")}.`
         );
     } else if (input.teamCheck) {
         teamLines.push(

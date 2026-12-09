@@ -1,4 +1,6 @@
 import type { LeaveDoc, RetiredCause, StaffDoc } from "../db/types.js";
+import { DEPARTMENTS, recordedDepartments, type Department } from "./departments.js";
+import type { Tier } from "./permissions.js";
 
 /**
  * Who is on the team, as pure rules, so the cases that matter are tested without
@@ -76,13 +78,27 @@ export function leaveCloseDue(retiredAt: Date | null | undefined, now: Date): bo
  * unset or deleted, so a bad configuration reads exactly like everybody quitting.
  */
 export function staffRolesProblem(
-    roles: { moderationDepartmentRole: string; leadRoles: string[]; executiveRoles: string[] },
+    roles: {
+        moderationDepartmentRole: string;
+        leadRoles: string[];
+        executiveRoles: string[];
+        communityDepartmentRole?: string;
+        appealsDepartmentRole?: string;
+        communityLeadRoles?: string[];
+        appealsLeadRoles?: string[];
+    },
     existingRoleIds: ReadonlySet<string>
 ): string | null {
     if (!roles.moderationDepartmentRole) return "moderationDepartmentRole is unset";
+    // Community and Appeals are optional: unset is a department the bot does
+    // not know, never a fault. Set and deleted is the same fault as Moderation's.
     const keys: [string, string[]][] = [
         ["moderationDepartmentRole", [roles.moderationDepartmentRole]],
+        ["communityDepartmentRole", roles.communityDepartmentRole ? [roles.communityDepartmentRole] : []],
+        ["appealsDepartmentRole", roles.appealsDepartmentRole ? [roles.appealsDepartmentRole] : []],
         ["leadRoles", roles.leadRoles],
+        ["communityLeadRoles", roles.communityLeadRoles ?? []],
+        ["appealsLeadRoles", roles.appealsLeadRoles ?? []],
         ["executiveRoles", roles.executiveRoles]
     ];
     for (const [key, ids] of keys) {
@@ -90,6 +106,47 @@ export function staffRolesProblem(
         if (missing) return `${key} names a role that no longer exists (${missing})`;
     }
     return null;
+}
+
+/**
+ * Which departments a record should now say somebody is in, or null to leave
+ * its departments as they are.
+ *
+ * Leave takes department roles from people who have not gone anywhere, so it
+ * moves nothing, and neither does a lookup that failed. Leaving the server
+ * closes everything. A seeded administrator is never retired, so roles that
+ * say nothing about them leave their record alone too.
+ */
+export function departmentPlan(input: {
+    seeded: boolean;
+    onLeave: boolean;
+    reading: { kind: "unknown" } | { kind: "absent" } | { kind: "present" };
+    tier: Tier;
+    held: ReadonlySet<Department>;
+}): Set<Department> | null {
+    if (input.reading.kind === "unknown") return null;
+    if (input.reading.kind === "absent") return input.seeded ? null : new Set();
+    if (input.onLeave) return null;
+    const recorded = recordedDepartments(input.tier, input.held);
+    if (input.seeded && recorded.size === 0) return null;
+    return recorded;
+}
+
+/**
+ * The departments a sweep would empty too fast to be anybody's decision: more
+ * than one of their members leaving at once, and more than a quarter of them.
+ * One person leaving a small department is a person leaving; a deleted role
+ * is everybody at once.
+ */
+export function departmentExitsOverThreshold(
+    exits: readonly Department[],
+    openCounts: Partial<Record<Department, number>>
+): Department[] {
+    return DEPARTMENTS.filter((department) => {
+        const leaving = exits.filter((exit) => exit === department).length;
+        const open = openCounts[department] ?? 0;
+        return leaving > 1 && sweepOverThreshold(leaving, open);
+    });
 }
 
 /** More than this share of the roster at once looks like a fault, not a decision. */

@@ -177,7 +177,7 @@ export const devCommand: Command = {
                 for (const id of block.discordIds) {
                     names.push(await staffDisplayName(client, fresh, id, `<@${id}>`));
                 }
-                teamCheck = { kind: "threshold", names, roster: block.roster };
+                teamCheck = { kind: "threshold", names, roster: block.roster, departments: block.departments };
             }
             await respond(
                 interaction,
