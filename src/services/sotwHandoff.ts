@@ -1,3 +1,4 @@
+import { inDepartment } from "../domain/departments.js";
 import type { Client } from "discord.js";
 import { ObjectId } from "mongodb";
 import type { StaffBotConfig } from "../config/guildConfig.js";
@@ -51,10 +52,14 @@ export async function drawPoolFor(
     week: WeekWindow,
     standings: Standing[]
 ): Promise<Standing[]> {
+    const roster = await rosterFor(client, config, week);
     const eligibility = new Map<string, Eligibility>(
-        (await rosterFor(client, config, week)).map((entry) => [entry.staff._id.toHexString(), entry.eligibility])
+        roster.map((entry) => [entry.staff._id.toHexString(), entry.eligibility])
     );
-    return drawPool(standings, config.weeklyTargetMinutes, eligibility);
+    const moderators = new Set(
+        roster.filter((entry) => inDepartment(entry.staff, "moderation")).map((entry) => entry.staff._id.toHexString())
+    );
+    return drawPool(standings, config.weeklyTargetMinutes, eligibility, moderators);
 }
 
 async function closedStandings(week: WeekWindow, config: StaffBotConfig): Promise<Standing[]> {

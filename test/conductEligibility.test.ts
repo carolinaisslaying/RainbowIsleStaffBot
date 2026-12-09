@@ -55,7 +55,7 @@ describe("who may receive one", () => {
         const result = ask({ subjectTier: "none" });
         expect(result.ok).toBe(false);
         if (result.ok) return;
-        expect(result.reason).toContain("not Moderation staff");
+        expect(result.reason).toContain("not in any staff department");
     });
 
     it("refuses somebody who has left the team", () => {

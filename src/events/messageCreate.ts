@@ -11,6 +11,8 @@ import { messageEffect } from "../domain/presence.js";
 import { maybeRingClosure } from "../services/notifications.js";
 import { noteOffShiftMessage } from "../services/shiftReminderService.js";
 import { log } from "../log.js";
+import { participationDepartment } from "../domain/participation.js";
+import { creditParticipation } from "../services/participationService.js";
 
 /**
  * The bot never reads message text. Without the MessageContent intent this
@@ -34,7 +36,10 @@ export function registerMessageHandler(client: Client): void {
             if (message.author.bot) return;
 
             const config = await loadConfig();
-            if (message.guildId !== config.publicGuildId) return; // staff guild never counts
+            // The appeals server counts for one thing only: who took part in
+            // which appeal. Never minutes, demand or the shift reminder.
+            const inAppeals = config.appealsGuildId !== "" && message.guildId === config.appealsGuildId;
+            if (message.guildId !== config.publicGuildId && !inAppeals) return; // staff guild never counts
 
             // Threads count if their parent channel is whitelisted, and a
             // channel counts if its category is.
@@ -46,6 +51,21 @@ export function registerMessageHandler(client: Client): void {
             const categoryId = channel.isThread()
                 ? (channel.parent?.parentId ?? null)
                 : channel.parentId;
+            // The name as the cache holds it now: credit is decided once, here.
+            const channelName = (channel.isThread() ? channel.parent?.name : channel.name) ?? "";
+            const participation = participationDepartment(config, {
+                guildId: message.guildId,
+                categoryId,
+                channelName
+            });
+
+            if (inAppeals) {
+                if (!participation) return;
+                const member = await findStaffByDiscordId(message.author.id);
+                if (member) await creditParticipation(config, member, participation, channelId, message.createdAt);
+                return;
+            }
+
             const tracked = isTracked(config.trackedChannels, { channelId, categoryId });
 
             // Demand is counted for every member, staff or not. No identity is
@@ -54,6 +74,12 @@ export function registerMessageHandler(client: Client): void {
 
             const staff = await findStaffByDiscordId(message.author.id);
             if (!staff) return;
+
+            // A Community ticket, from somebody in Community. A moderator who
+            // is not also in Community is not credited.
+            if (participation) {
+                await creditParticipation(config, staff, participation, channelId, message.createdAt);
+            }
 
             // Any message in any public channel counts as presence for the
             // inactivity sweep, whether or not the channel is tracked.

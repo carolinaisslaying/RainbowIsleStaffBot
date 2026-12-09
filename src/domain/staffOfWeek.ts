@@ -89,7 +89,7 @@ export function refusalText(reason: Refusal, name: string): string {
         case "inactive":
             return `**${name}** is not on the active staff list.`;
         case "notStaff":
-            return `**${name}** is not Moderation staff in the community server, or has left it.`;
+            return `**${name}** is not in any staff department in the community server, or has left it.`;
         case "executive":
             return `**${name}** is an Executive, and Executives cannot be Staff of the Week.`;
         case "onTrial":
@@ -116,9 +116,19 @@ export interface Standing {
  * target and may hold it, plus everybody tied with the third, so a tie at the
  * cut never decides who is in. Pending leave skips the draw, so the bot never
  * hands the role to somebody who is probably away.
+ *
+ * The draw is Moderation's alone. Only moderators can reach the target, but
+ * `moderators` says so outright rather than leaning on that: Community and
+ * Appeals staff hold it only when an Executive picks them.
  */
-export function drawPool(standings: Standing[], target: number, eligibility: Map<string, Eligibility>): Standing[] {
+export function drawPool(
+    standings: Standing[],
+    target: number,
+    eligibility: Map<string, Eligibility>,
+    moderators?: ReadonlySet<string>
+): Standing[] {
     const qualifying = standings
+        .filter((row) => !moderators || moderators.has(row.staffId))
         .filter((row) => row.minutes >= target)
         .filter((row) => {
             const verdict = eligibility.get(row.staffId);

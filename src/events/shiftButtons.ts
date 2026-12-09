@@ -56,13 +56,13 @@ export async function staffForButton(
     const member = await fetchPublicMember(client, config, interaction.user.id);
     const staff = await findStaffByDiscordId(interaction.user.id);
     if ((await tierOf(interaction.user.id, member, config)) === "none" || !staff) {
-        await answer(errorCard("You no longer hold the Moderation Department role."));
+        await answer(errorCard("You no longer hold a staff department role."));
         return null;
     }
     // Retired: off the team. Nothing a staff button does is theirs to do, and
     // a toolbar or reminder left in their DM must not act as if they were back.
     if (!staff.active) {
-        await answer(errorCard("You are no longer on the Moderation team."));
+        await answer(errorCard("You are no longer on the staff team."));
         return null;
     }
 

@@ -514,3 +514,19 @@ export interface GuildConfigDoc {
     _id: string;
     [key: string]: unknown;
 }
+
+/**
+ * One person taking part in one Community ticket or appeal channel in one
+ * accounting week. Unique on `{staffId, weekStart, channelId}`, so a second
+ * message in the same channel is a no-op. Holds nothing from the message
+ * itself: who, where, which week, and when they were first counted. Pruned
+ * after `PARTICIPATION_KEEP_WEEKS`.
+ */
+export interface DepartmentParticipationDoc {
+    _id: ObjectId;
+    staffId: ObjectId;
+    weekStart: Date;
+    channelId: string;
+    department: "community" | "appeals";
+    firstAt: Date;
+}

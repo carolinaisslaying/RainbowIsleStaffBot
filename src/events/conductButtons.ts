@@ -7,7 +7,7 @@ import { TIER_STYLE } from "../render/tiers.js";
 import { conductWarningPermitted, isConductTier } from "../domain/conduct.js";
 import { withdrawWarning } from "../domain/assessments.js";
 import { ensureStaff, findStaffByDiscordId, findStaffById } from "../domain/staff.js";
-import { fetchPublicMember, isExecutive, resolveTier } from "../domain/permissions.js";
+import { fetchPublicMember, isExecutive, resolveTier, membershipOf } from "../domain/permissions.js";
 import { audit } from "../domain/audit.js";
 import { tryDm } from "../discord/roles.js";
 import {
@@ -79,7 +79,8 @@ export async function handleConductWarnModal(
     // Only once every rule has passed, so a refused subject is never given a
     // staff record. Somebody on the team who has never run a command has none
     // yet, and a warning needs one to sit on.
-    const subject = await ensureStaff(subjectDiscordId);
+    // A record made here says which departments the roles put them in.
+    const subject = await ensureStaff(subjectDiscordId, membershipOf(subjectMember, config).departments);
 
     await defer(interaction, true);
 

@@ -67,7 +67,7 @@ export function conductWarningPermitted(options: {
         return {
             ok: false,
             reason:
-                "They are not Moderation staff, so they have no record to warn against."
+                "They are not in any staff department, so they have no record to warn against."
         };
     }
 

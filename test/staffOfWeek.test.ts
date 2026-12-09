@@ -332,3 +332,35 @@ describe("the boot handoff", () => {
         });
     });
 });
+
+describe("the draw across departments", () => {
+    it("never draws somebody outside Moderation, whatever their figures", () => {
+        const eligible = new Map<string, Eligibility>([
+            ["mod", { eligible: true, pendingLeave: false }],
+            ["com", { eligible: true, pendingLeave: false }]
+        ]);
+        const pool = drawPool(
+            [
+                { staffId: "mod", minutes: 150 },
+                { staffId: "com", minutes: 900 }
+            ],
+            120,
+            eligible,
+            new Set(["mod"])
+        );
+        expect(pool.map((row) => row.staffId)).toEqual(["mod"]);
+    });
+
+    it("lets a Community member be picked, and bars them after a win like anybody", () => {
+        const candidate = {
+            staffId: "com",
+            active: true,
+            tier: "staff" as const,
+            barredAsTrial: false,
+            exemptByLeave: false,
+            pendingLeave: false
+        };
+        expect(eligibilityFor(candidate, new Set()).eligible).toBe(true);
+        expect(eligibilityFor(candidate, new Set(["com"]))).toEqual({ eligible: false, reason: "recentHolder" });
+    });
+});

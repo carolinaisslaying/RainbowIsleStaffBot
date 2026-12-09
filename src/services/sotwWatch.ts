@@ -60,7 +60,7 @@ export async function checkLeaveAgainstSotw(
 
 const CAUSE_TEXT: Record<LateCause, string> = {
     left: "has left the community server, so Discord has already removed the role",
-    notStaff: "is no longer Moderation staff",
+    notStaff: "is no longer in any staff department",
     executive: "is now an Executive, and Executives cannot be Staff of the Week"
 };
 

@@ -318,7 +318,7 @@ async function routeModal(
     if (tier === "none") {
         await respond(
             interaction,
-            errorCard("You no longer hold the Moderation Department role.")
+            errorCard("You no longer hold a staff department role.")
         );
         return;
     }

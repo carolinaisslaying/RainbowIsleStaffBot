@@ -14,6 +14,7 @@ import type {
     ShiftDoc,
     StaffDoc,
     StaffOfWeekDoc,
+    DepartmentParticipationDoc,
     UptimeHourDoc,
     WarningDoc,
     WeeklyStatsDoc
@@ -64,7 +65,9 @@ export const collections = {
     deliveries: () => db().collection<DeliveryDoc>("deliveries"),
     fortnightReviews: () => db().collection<FortnightReviewDoc>("fortnightReviews"),
     pings: () => db().collection<PingDoc>("pings"),
-    staffOfWeek: () => db().collection<StaffOfWeekDoc>("staffOfWeek")
+    staffOfWeek: () => db().collection<StaffOfWeekDoc>("staffOfWeek"),
+    departmentParticipation: () =>
+        db().collection<DepartmentParticipationDoc>("departmentParticipation")
 };
 
 /**
@@ -165,4 +168,8 @@ async function ensureIndexes(target: Db): Promise<void> {
     const staffOfWeek = target.collection<StaffOfWeekDoc>("staffOfWeek");
     await staffOfWeek.createIndex({ weekStart: 1 }, { unique: true });
     await staffOfWeek.createIndex({ holders: 1 });
+
+    const participation = target.collection<DepartmentParticipationDoc>("departmentParticipation");
+    await participation.createIndex({ staffId: 1, weekStart: 1, channelId: 1 }, { unique: true });
+    await participation.createIndex({ weekStart: 1, department: 1 });
 }
