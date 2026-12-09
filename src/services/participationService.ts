@@ -2,8 +2,7 @@ import type { ObjectId } from "mongodb";
 import type { StaffBotConfig } from "../config/guildConfig.js";
 import { collections } from "../db/client.js";
 import type { StaffDoc } from "../db/types.js";
-import { inDepartment } from "../domain/departments.js";
-import { participationCutoff, type CountedDepartment } from "../domain/participation.js";
+import { creditable, participationCutoff, type CountedDepartment } from "../domain/participation.js";
 import { weekWindowFor } from "../domain/weekly.js";
 import { log } from "../log.js";
 
@@ -20,7 +19,7 @@ export async function creditParticipation(
     channelId: string,
     at: Date
 ): Promise<boolean> {
-    if (!staff.active || !inDepartment(staff, department)) return false;
+    if (!creditable(staff, department)) return false;
     const weekStart = weekWindowFor(at, config).start;
     const result = await collections.departmentParticipation().updateOne(
         { staffId: staff._id, weekStart, channelId },

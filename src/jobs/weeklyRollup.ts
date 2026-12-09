@@ -20,6 +20,7 @@ import { handoffOnBoot, runHandoffSafely } from "../services/sotwHandoff.js";
 import { runRetirementSweep } from "../services/retirementService.js";
 import { refreshToolbar } from "../services/toolbarService.js";
 import { listActiveStaff } from "../domain/staff.js";
+import { pruneParticipation } from "../services/participationService.js";
 import { log } from "../log.js";
 
 /**
@@ -41,6 +42,11 @@ export async function closeWeek(
     }
     await rebuildWeekForAll(closing, config, at);
     log.info(`Closed week starting ${closing.start.toISOString()}`);
+
+    // Ticket and appeal counts are read for a few weeks at most. Pruning
+    // swallows its own failure: a table that grows is no reason to stop a close.
+    const pruned = await pruneParticipation(closing.end);
+    if (pruned > 0) log.info(`Pruned ${pruned} old participation rows.`);
 
     // Staff of the Week changes hands for the week that has just begun. After
     // the rollup, because the draw reads the closed week's frozen figures; before

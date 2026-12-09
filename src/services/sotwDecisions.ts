@@ -6,6 +6,9 @@ import { findStaffById } from "../domain/staff.js";
 import { getStoredWeek, previousWeekWindow, weekWindowFor } from "../domain/weekly.js";
 import { countMinutesBetween } from "../domain/activity.js";
 import { audit } from "../domain/audit.js";
+import { inDepartment } from "../domain/departments.js";
+import { COUNTED_DEPARTMENTS, countingEnabled, lastWeekSummary } from "../domain/participation.js";
+import { participationCounts } from "./participationService.js";
 import {
     PENDING_LEAVE_NOTE,
     creditedHolders,
@@ -24,11 +27,11 @@ import {
 } from "../domain/staffOfWeekStore.js";
 import { stageSet } from "../domain/sotwStaging.js";
 import { errorCard, type RenderedMessage } from "../render/cards.js";
-import { sotwCard, viewCard, weekChoiceCard, type Leader } from "../render/sotwCards.js";
+import { sotwCard, viewCard, weekChoiceCard } from "../render/sotwCards.js";
 import { EMOJI } from "../render/emoji.js";
 import { labelWindow } from "../time/format.js";
 import { cmd } from "../discord/commandMentions.js";
-import { currentHolder, eligibilityOf, nameOf, rosterFor, weekSlots } from "./sotwContext.js";
+import { currentHolder, departmentStandings, eligibilityOf, nameOf, rosterFor, weekSlots } from "./sotwContext.js";
 import { handRoleTo, takeRoleFrom } from "./sotwRole.js";
 import { congratulate } from "./sotwHandoff.js";
 import { decisionLine, postNotice } from "./sotwNotices.js";
@@ -91,15 +94,24 @@ export async function setNextWeek(
     // never required.
     const closed = previousWeekWindow(slots.current.start, config);
     const stored = await getStoredWeek(subject._id, closed.start);
-    const minutes = stored?.activityMinutes ?? (await countMinutesBetween(subject._id, closed.start, closed.end));
+    const moderationMinutes = inDepartment(subject, "moderation")
+        ? (stored?.activityMinutes ?? (await countMinutesBetween(subject._id, closed.start, closed.end)))
+        : null;
+    const counts = [];
+    for (const department of COUNTED_DEPARTMENTS) {
+        if (!inDepartment(subject, department)) continue;
+        const count = countingEnabled(config, department)
+            ? ((await participationCounts(closed.start, department)).get(subject._id.toHexString()) ?? 0)
+            : null;
+        counts.push({ department, count });
+    }
     const replacedName = replaced ? await findStaffById(replaced).then((staff) => (staff ? nameOf(client, config, staff) : null)) : null;
 
     const body =
         `**${name}** will be Staff of the Week for ${label(config, slots.next)}.\n` +
         (replacedName ? `This replaces **${replacedName}**.\n` : "") +
         (verdict.pendingLeave ? `${EMOJI.warning} ${name} ${PENDING_LEAVE_NOTE}.\n` : "") +
-        `-# Last week: ${minutes} of ${config.weeklyTargetMinutes} minutes. They do not need to meet ` +
-        "the minimum to be picked. The bot tells them when the week starts.";
+        lastWeekSummary({ moderationMinutes, target: config.weeklyTargetMinutes, counts });
 
     await postNotice(
         client,
@@ -246,22 +258,14 @@ export async function viewFor(client: Client, config: StaffBotConfig, now = new 
         history.push(`- ${label(config, weekWindowFor(doc.weekStart, config))}: ${names.join(", ") || "nobody"}`);
     }
 
-    const eligible: Leader[] = [];
-    for (const entry of await rosterFor(client, config, slots.next)) {
-        if (!entry.eligibility.eligible) continue;
-        eligible.push({
-            name: await nameOf(client, config, entry.staff),
-            minutes: await countMinutesBetween(entry.staff._id, slots.current.start, now),
-            pendingLeave: entry.eligibility.pendingLeave
-        });
-    }
-    eligible.sort((left, right) => right.minutes - left.minutes);
+    const roster = await rosterFor(client, config, slots.next);
+    const eligible = await departmentStandings(client, config, roster, slots.current.start, now);
 
     return viewCard({
         current: await describe(currentDoc),
         next: nextDoc ? await describe(nextDoc) : await decisionLine(client, config, null),
         history,
-        eligible: eligible.slice(0, 10),
+        eligible,
         target: config.weeklyTargetMinutes
     });
 }

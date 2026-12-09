@@ -10,7 +10,8 @@ import {
 } from "discord.js";
 import { noticeCard, separator, text, V2_FLAGS, type RenderedMessage } from "./cards.js";
 import { COLOUR } from "./theme.js";
-import { EMOJI } from "./emoji.js";
+import { DEPARTMENT_EMOJI, EMOJI } from "./emoji.js";
+import { DEPARTMENT_LABEL, type Department } from "../domain/departments.js";
 import { PREVIEW_FILE } from "./sotwPreview.js";
 
 /**
@@ -22,21 +23,73 @@ export function sotwCard(title: string, body: string, options: { ephemeral?: boo
     return noticeCard(title, body, { colour: COLOUR.staffOfWeek, ephemeral: options.ephemeral });
 }
 
-export interface Leader {
+/**
+ * One person's line in a department's standings. `figure` is already worded
+ * ("214 min", "11 tickets"); `value` only sorts. `also` names the person's
+ * other departments, drawn on `/sotw view` and left off the reminder.
+ */
+export interface StandingRow {
     name: string;
-    minutes: number;
+    figure: string;
+    value: number;
     pendingLeave: boolean;
+    also?: string[];
 }
 
-const leaderLine = (leader: Leader, index: number) =>
-    `${index + 1}. **${leader.name}** ${leader.minutes} min` +
-    (leader.pendingLeave ? ` (${EMOJI.warning} has a leave request for that week waiting for a decision)` : "");
+/**
+ * A department's standings. `counted: false` is a count that is switched off,
+ * which reads "Not counted." rather than as everybody on zero. A department
+ * whose role is unset is not passed at all and draws no heading.
+ */
+export interface DepartmentStanding {
+    department: Department;
+    counted: boolean;
+    rows: StandingRow[];
+}
+
+const standingLine = (row: StandingRow, index: number, tagged: boolean) =>
+    `${index + 1}. **${row.name}** ${row.figure}` +
+    (tagged && row.also && row.also.length > 0 ? ` (also ${row.also.join(", ")})` : "") +
+    (row.pendingLeave ? ` (${EMOJI.warning} has a leave request for that week waiting for a decision)` : "");
+
+/**
+ * The per-department lists. The reminder passes a cap and shows the top few
+ * with anything counted; `/sotw view` passes none and lists everybody who can
+ * be picked, those with nothing counted last.
+ */
+export function standingsText(
+    sections: DepartmentStanding[],
+    options: { cap?: number; tagged?: boolean } = {}
+): string {
+    const blocks: string[] = [];
+    for (const section of sections) {
+        const heading = `${DEPARTMENT_EMOJI[section.department]} **${DEPARTMENT_LABEL[section.department]}**`;
+        if (!section.counted) {
+            blocks.push(`${heading}\n_Not counted._`);
+            continue;
+        }
+        const sorted = [...section.rows].sort(
+            (left, right) => right.value - left.value || left.name.localeCompare(right.name)
+        );
+        const shown =
+            options.cap === undefined ? sorted : sorted.filter((row) => row.value > 0).slice(0, options.cap);
+        if (shown.length === 0) {
+            blocks.push(
+                `${heading}\n${options.cap === undefined ? "_Nobody can be picked._" : "_Nobody has anything counted yet._"}`
+            );
+            continue;
+        }
+        const lines = shown.map((row, index) => standingLine(row, index, options.tagged ?? false));
+        blocks.push(`${heading}\n${lines.join("\n")}`);
+    }
+    return blocks.length > 0 ? blocks.join("\n") : "_Nobody can be picked._";
+}
 
 export function reminderCard(input: {
     nextWeekLabel: string;
     decision: string;
     barred: string[];
-    leaders: Leader[];
+    standings: DepartmentStanding[];
     target: number;
     setCommand: string;
 }): RenderedMessage {
@@ -47,9 +100,7 @@ export function reminderCard(input: {
         "### Cannot be picked next week",
         input.barred.length > 0 ? input.barred.map((name) => `- ${name}`).join("\n") : "Nobody.",
         "### Most active this week so far",
-        input.leaders.length > 0
-            ? input.leaders.map(leaderLine).join("\n")
-            : "_Nobody who can be picked has any minutes yet._",
+        standingsText(input.standings, { cap: 3 }),
         `-# The weekly minimum is ${input.target} minutes. You can pick somebody who has not met it.`,
         `Pick somebody with ${input.setCommand}, or skip the week.`
     ];
@@ -140,7 +191,7 @@ export function viewCard(input: {
     current: string;
     next: string;
     history: string[];
-    eligible: Leader[];
+    eligible: DepartmentStanding[];
     target: number;
 }): RenderedMessage {
     const lines = [
@@ -152,8 +203,9 @@ export function viewCard(input: {
         "### Recent weeks",
         input.history.length > 0 ? input.history.join("\n") : "Nothing recorded yet.",
         "### Can be picked next week",
-        input.eligible.length > 0 ? input.eligible.map(leaderLine).join("\n") : "Nobody.",
-        `-# Minutes are this week's so far. The weekly minimum is ${input.target}.`
+        standingsText(input.eligible, { tagged: true }),
+        "-# Figures are this week's so far: minutes for Moderation, tickets and appeals taken part in " +
+            `for the others. The weekly minimum is ${input.target} minutes.`
     ];
     return {
         components: [new ContainerBuilder().setAccentColor(COLOUR.staffOfWeek).addTextDisplayComponents(text(lines.join("\n")))],

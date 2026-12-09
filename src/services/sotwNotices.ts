@@ -5,11 +5,10 @@ import type { StaffOfWeekDoc } from "../db/types.js";
 import { env } from "../config/env.js";
 import { fetchPublicMember, tierOf } from "../domain/permissions.js";
 import { findStaffById, listActiveStaff } from "../domain/staff.js";
-import { countMinutesBetween } from "../domain/activity.js";
 import { reminderTimeFor, sotwEnabled } from "../domain/staffOfWeek.js";
 import { findWeek } from "../domain/staffOfWeekStore.js";
 import { weekWindowFor } from "../domain/weekly.js";
-import { reminderCard, type Leader } from "../render/sotwCards.js";
+import { reminderCard } from "../render/sotwCards.js";
 import type { RenderedMessage } from "../render/cards.js";
 import { tryDm } from "../discord/roles.js";
 import { sendOptions } from "../discord/respond.js";
@@ -17,7 +16,7 @@ import { cmd } from "../discord/commandMentions.js";
 import { labelWindow } from "../time/format.js";
 import { staffChannel } from "./leaveService.js";
 import { claimSotwNotice, claimSotwReminder } from "./notifications.js";
-import { barredFor, nameOf, rosterFor, weekSlots } from "./sotwContext.js";
+import { barredFor, departmentStandings, nameOf, rosterFor, weekSlots } from "./sotwContext.js";
 import { log } from "../log.js";
 
 /**
@@ -79,7 +78,7 @@ export async function decisionLine(
         const name = staff ? await nameOf(client, config, staff) : "a member the bot no longer has a record of";
         return `**${name}**, picked by <@${doc.decidedBy}>.`;
     }
-    return "Not decided yet. If nobody is picked, the bot draws a name at random.";
+    return "Not decided yet. If nobody is picked, the bot draws a name at random from Moderation.";
 }
 
 export async function buildReminder(
@@ -96,22 +95,14 @@ export async function buildReminder(
         if (staff) barred.push(await nameOf(client, config, staff));
     }
 
-    const leaders: Leader[] = [];
-    for (const entry of await rosterFor(client, config, slots.next)) {
-        if (!entry.eligibility.eligible) continue;
-        leaders.push({
-            name: await nameOf(client, config, entry.staff),
-            minutes: await countMinutesBetween(entry.staff._id, slots.current.start, now),
-            pendingLeave: entry.eligibility.pendingLeave
-        });
-    }
-    leaders.sort((left, right) => right.minutes - left.minutes);
+    const roster = await rosterFor(client, config, slots.next);
+    const standings = await departmentStandings(client, config, roster, slots.current.start, now);
 
     return reminderCard({
         nextWeekLabel: labelWindow(slots.next.start, slots.next.end, config.accountingTimezone),
         decision: await decisionLine(client, config, nextDoc),
         barred,
-        leaders: leaders.slice(0, 5),
+        standings,
         target: config.weeklyTargetMinutes,
         setCommand: cmd("sotw set")
     });

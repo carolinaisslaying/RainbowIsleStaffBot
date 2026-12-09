@@ -87,3 +87,14 @@ export const EMOJI = {
 export function emojiForColour(colour: number): string {
     return EMOJI_FOR_COLOUR[colour] ?? "•";
 }
+
+/**
+ * Each department's own emoji, from the community server, leading its heading
+ * on the Staff of the Week cards. Kept here so no call site writes an emoji id.
+ * The bot must share a server with them, or they draw as their names.
+ */
+export const DEPARTMENT_EMOJI = {
+    moderation: "<:Moderation:1201920411332509727>",
+    community: "<:Community:1201920403564400820>",
+    appeals: "<:Appeals:1201920406739488850>"
+} as const;

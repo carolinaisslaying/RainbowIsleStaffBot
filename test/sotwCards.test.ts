@@ -5,10 +5,11 @@ import {
     congratsCard,
     handoffText,
     reminderCard,
+    standingsText,
     weekChoiceCard
 } from "../src/render/sotwCards.js";
 import { SOTW_CONGRATULATIONS, pickCongratulation } from "../src/render/sotwMessages.js";
-import { EMOJI } from "../src/render/emoji.js";
+import { DEPARTMENT_EMOJI, EMOJI } from "../src/render/emoji.js";
 import { COLOUR } from "../src/render/theme.js";
 
 const json = (card: { components: { toJSON(): unknown }[] }) =>
@@ -21,9 +22,15 @@ describe("the reminder", () => {
                 nextWeekLabel: "Mon 5 Oct to Sun 11 Oct",
                 decision: "Not decided yet. If nobody is picked, the bot draws a name at random.",
                 barred: ["Robin", "Sam"],
-                leaders: [
-                    { name: "Ashley", minutes: 300, pendingLeave: false },
-                    { name: "Kai", minutes: 250, pendingLeave: true }
+                standings: [
+                    {
+                        department: "moderation",
+                        counted: true,
+                        rows: [
+                            { name: "Ashley", figure: "300 min", value: 300, pendingLeave: false },
+                            { name: "Kai", figure: "250 min", value: 250, pendingLeave: true }
+                        ]
+                    }
                 ],
                 target: 120,
                 setCommand: "</sotw set:1>"
@@ -36,6 +43,65 @@ describe("the reminder", () => {
         expect(body).toContain("has a leave request for that week waiting for a decision");
         expect(body).toContain("</sotw set:1>");
         expect(body).not.toContain("⚠");
+    });
+});
+
+describe("the department standings", () => {
+    const row = (name: string, value: number, also: string[] = []) => ({
+        name,
+        figure: `${value} tickets`,
+        value,
+        pendingLeave: false,
+        also
+    });
+
+    it("caps the reminder at three per department, under each department's own emoji", () => {
+        const body = standingsText(
+            [
+                {
+                    department: "moderation",
+                    counted: true,
+                    rows: [1, 2, 3, 4].map((n) => ({ ...row(`M${n}`, n * 10), figure: `${n * 10} min` }))
+                },
+                { department: "community", counted: true, rows: [row("Ruby", 11), row("Ivy", 7, ["Moderation"])] }
+            ],
+            { cap: 3 }
+        );
+        expect(body).toContain(`${DEPARTMENT_EMOJI.moderation} **Moderation**`);
+        expect(body).toContain(`${DEPARTMENT_EMOJI.community} **Community**`);
+        expect(body).toContain("1. **M4** 40 min");
+        expect(body).not.toContain("M1");
+        expect(body).toContain("1. **Ruby** 11 tickets");
+        // Untagged on the reminder.
+        expect(body).not.toContain("also");
+    });
+
+    it("says a count that is off is not counted, never a zero", () => {
+        const body = standingsText([{ department: "appeals", counted: false, rows: [] }], { cap: 3 });
+        expect(body).toContain("_Not counted._");
+        expect(body).not.toContain("0 appeals");
+    });
+
+    it("says when nobody has anything counted yet on the reminder", () => {
+        const body = standingsText([{ department: "community", counted: true, rows: [row("Kai", 0)] }], { cap: 3 });
+        expect(body).toContain("_Nobody has anything counted yet._");
+        expect(body).not.toContain("Kai");
+    });
+
+    it("lists everybody on the view, zeros last, tagged with their other department", () => {
+        const body = standingsText(
+            [{ department: "community", counted: true, rows: [row("Kai", 0), row("Ivy", 7, ["Moderation"])] }],
+            { tagged: true }
+        );
+        expect(body.indexOf("Ivy")).toBeLessThan(body.indexOf("Kai"));
+        expect(body).toContain("**Ivy** 7 tickets (also Moderation)");
+        expect(body).toContain("2. **Kai** 0 tickets");
+    });
+
+    it("draws no heading for a department that is not passed", () => {
+        const body = standingsText([{ department: "moderation", counted: true, rows: [] }], { cap: 3 });
+        expect(body).not.toContain("Community");
+        expect(body).not.toContain("Appeals");
     });
 });
 

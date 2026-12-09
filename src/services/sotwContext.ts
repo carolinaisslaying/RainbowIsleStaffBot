@@ -19,6 +19,17 @@ import {
 import { findWeek, findWeeks, toHolderRecord } from "../domain/staffOfWeekStore.js";
 import { sotwHandedOff } from "./notifications.js";
 import { staffDisplayName } from "../discord/displayName.js";
+import { countMinutesBetween } from "../domain/activity.js";
+import {
+    DEPARTMENT_LABEL,
+    DEPARTMENTS,
+    departmentEnabled,
+    inDepartment,
+    openDepartments
+} from "../domain/departments.js";
+import { countLabel, countingEnabled } from "../domain/participation.js";
+import type { DepartmentStanding } from "../render/sotwCards.js";
+import { participationCounts } from "./participationService.js";
 
 /** The facts `eligibilityFor` needs, gathered from Discord and the database. */
 
@@ -142,4 +153,73 @@ export async function currentHolder(
 
 export async function nameOf(client: Client, config: StaffBotConfig, staff: StaffDoc): Promise<string> {
     return staffDisplayName(client, config, staff.discordId, `<@${staff.discordId}>`);
+}
+
+/**
+ * Everybody who can be picked, split by department, each with the figure their
+ * department is judged on this week so far: minutes for Moderation, tickets or
+ * appeals taken part in for the others. Somebody in two departments is in both.
+ * A department whose role is unset is left out, so it draws no heading.
+ */
+export async function departmentStandings(
+    client: Client,
+    config: StaffBotConfig,
+    roster: { staff: StaffDoc; eligibility: Eligibility }[],
+    since: Date,
+    now: Date
+): Promise<DepartmentStanding[]> {
+    const eligible = roster.flatMap((entry) =>
+        entry.eligibility.eligible ? [{ staff: entry.staff, eligibility: entry.eligibility }] : []
+    );
+    const names = new Map<string, string>();
+    for (const entry of eligible) {
+        names.set(entry.staff._id.toHexString(), await nameOf(client, config, entry.staff));
+    }
+
+    const sections: DepartmentStanding[] = [];
+    for (const department of DEPARTMENTS) {
+        if (!departmentEnabled(config, department)) continue;
+        const members = eligible.filter((entry) => inDepartment(entry.staff, department));
+        const also = (staff: StaffDoc) =>
+            [...openDepartments(staff)]
+                .filter((other) => other !== department)
+                .map((other) => DEPARTMENT_LABEL[other]);
+
+        if (department === "moderation") {
+            const rows = [];
+            for (const entry of members) {
+                const minutes = await countMinutesBetween(entry.staff._id, since, now);
+                rows.push({
+                    name: names.get(entry.staff._id.toHexString()) ?? "",
+                    figure: `${minutes} min`,
+                    value: minutes,
+                    pendingLeave: entry.eligibility.pendingLeave,
+                    also: also(entry.staff)
+                });
+            }
+            sections.push({ department, counted: true, rows });
+            continue;
+        }
+
+        if (!countingEnabled(config, department)) {
+            sections.push({ department, counted: false, rows: [] });
+            continue;
+        }
+        const counts = await participationCounts(weekWindowFor(since, config).start, department);
+        sections.push({
+            department,
+            counted: true,
+            rows: members.map((entry) => {
+                const count = counts.get(entry.staff._id.toHexString()) ?? 0;
+                return {
+                    name: names.get(entry.staff._id.toHexString()) ?? "",
+                    figure: countLabel(department, count),
+                    value: count,
+                    pendingLeave: entry.eligibility.pendingLeave,
+                    also: also(entry.staff)
+                };
+            })
+        });
+    }
+    return sections;
 }

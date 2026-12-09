@@ -1,5 +1,5 @@
 import type { StaffBotConfig } from "../config/guildConfig.js";
-import type { Department } from "./departments.js";
+import { inDepartment, type Department, type DepartmentSpan } from "./departments.js";
 
 /**
  * Taking part in Community tickets and appeals, as pure rules.
@@ -67,6 +67,19 @@ export function participationDepartment(
     return null;
 }
 
+/**
+ * Whether a member's message in a counted channel credits them: only somebody
+ * still on the team and in the department the channel counts for. A moderator
+ * answering in a Community ticket is not credited unless they are in Community
+ * too. Read off the stored record, so a message costs no Discord request.
+ */
+export function creditable(
+    staff: { active: boolean; departments?: DepartmentSpan[] | null },
+    department: CountedDepartment
+): boolean {
+    return staff.active && inDepartment(staff, department);
+}
+
 /** "11 tickets", "1 appeal". */
 export function countLabel(department: CountedDepartment, count: number): string {
     const noun = department === "community" ? "ticket" : "appeal";
@@ -85,4 +98,30 @@ export const PARTICIPATION_KEEP_WEEKS = 12;
 
 export function participationCutoff(weekStart: Date): Date {
     return new Date(weekStart.getTime() - PARTICIPATION_KEEP_WEEKS * 7 * 86_400_000);
+}
+
+/**
+ * The `/sotw set` confirmation's line about last week, one clause per
+ * department the person is in. Moderation is minutes against the minimum; the
+ * others are what they took part in, or "not counted" while the count is off,
+ * never a zero that would read as doing nothing.
+ */
+export function lastWeekSummary(input: {
+    moderationMinutes: number | null;
+    target: number;
+    counts: { department: CountedDepartment; count: number | null }[];
+}): string {
+    const parts: string[] = [];
+    if (input.moderationMinutes !== null) parts.push(`${input.moderationMinutes} of ${input.target} minutes`);
+    for (const { department, count } of input.counts) {
+        parts.push(
+            count === null
+                ? `${department === "community" ? "Community tickets" : "appeals"} not counted`
+                : tookPartLine(department, count)
+        );
+    }
+    const figures = parts.length > 0 ? `Last week: ${parts.join("; ")}. ` : "";
+    const minimum =
+        input.moderationMinutes !== null ? "They do not need to meet the minimum to be picked. " : "";
+    return `-# ${figures}${minimum}The bot tells them when the week starts.`;
 }
