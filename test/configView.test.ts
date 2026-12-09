@@ -18,7 +18,7 @@ function config(overrides: Partial<StaffBotConfig> = {}): StaffBotConfig {
 
 describe("key metadata", () => {
     it("assigns every key to a group", () => {
-        const grouped = (["servers", "roles", "channels", "targets", "timings", "calendar"] as const)
+        const grouped = (["servers", "roles", "channels", "departments", "targets", "timings", "calendar"] as const)
             .flatMap((group) => keysInGroup(group));
         expect(grouped.sort()).toEqual(Object.keys(CONFIG_KEYS).sort());
     });

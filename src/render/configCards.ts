@@ -14,6 +14,7 @@ import {
     GROUP_LABELS,
     isUnset,
     keysInGroup,
+    APPEALS_SERVER_KEYS,
     type KeyGroup,
     type StaffBotConfig
 } from "../config/guildConfig.js";
@@ -54,6 +55,9 @@ const WEEKDAYS = [
 
 function mentionFor(key: keyof StaffBotConfig, id: string, guildNames: Map<string, string>): string {
     const target = CONFIG_KEYS[key].target;
+    // A mention only resolves in the server it belongs to, and this card is
+    // read in the staff or community server, never the appeals one.
+    if (APPEALS_SERVER_KEYS.has(key) && (target === "role" || target === "channel")) return `\`${id}\``;
     if (target === "role") return `<@&${id}>`;
     if (target === "channel") return `<#${id}>`;
     if (target === "guild") {
@@ -239,6 +243,8 @@ export function configViewCard(
         "channels"
     ]);
 
+    const departments = block(new ContainerBuilder().setAccentColor(COLOUR.admin), ["departments"]);
+
     const policy = block(new ContainerBuilder().setAccentColor(COLOUR.admin), [
         "targets",
         "timings",
@@ -268,7 +274,7 @@ export function configViewCard(
     // lists every key and none of their consequences is a card that reads as
     // healthy while the bot assesses nobody.
     const warnings = [...configWarnings(config, new Date()), ...extraWarnings];
-    const containers = [statusContainer(config, setCommand), wiring, policy];
+    const containers = [statusContainer(config, setCommand), wiring, departments, policy];
 
     if (warnings.length > 0) {
         const problems = new ContainerBuilder()

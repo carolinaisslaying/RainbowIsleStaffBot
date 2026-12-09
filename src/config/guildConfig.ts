@@ -22,6 +22,17 @@ export interface StaffBotConfig {
     staffOfWeekRole: string;
     trialModeratorRole: string;
 
+    communityDepartmentRole: string;
+    appealsDepartmentRole: string;
+    communityLeadRoles: string[];
+    appealsLeadRoles: string[];
+    appealsGuildId: string;
+    appealsServerStaffRole: string;
+    appealsServerRankRoles: string[];
+    ticketCategoryId: string;
+    communityTicketPrefixes: string[];
+    appealsCategoryIds: string[];
+
     trackedChannels: string[];
     leaveChannelId: string;
     reportChannelId: string;
@@ -66,6 +77,7 @@ type KeyKind =
     | "number"
     | "boolean"
     | "stringArray"
+    | "textArray"
     | "timezone"
     | "isoDate"
     | "weekday"
@@ -77,7 +89,14 @@ export type KeyTarget = "guild" | "role" | "channel" | "plain";
 /** How badly the bot needs this before it can do its job. */
 export type KeyImportance = "required" | "recommended" | "optional";
 
-export type KeyGroup = "servers" | "roles" | "channels" | "targets" | "timings" | "calendar";
+export type KeyGroup =
+    | "servers"
+    | "roles"
+    | "channels"
+    | "departments"
+    | "targets"
+    | "timings"
+    | "calendar";
 
 interface KeySpec {
     kind: KeyKind;
@@ -142,7 +161,7 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
     },
     leadRoles: {
         kind: "stringArray",
-        description: "See team totals and shift history",
+        description: "Moderation leads: see team totals and shift history",
         target: "role",
         importance: "recommended",
         group: "roles",
@@ -179,6 +198,86 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         importance: "optional",
         group: "roles",
         consequence: "Nobody counts as on trial, so anybody can be Staff of the Week"
+    },
+    communityDepartmentRole: {
+        kind: "string",
+        description: "Marks someone as Community staff. Leave unset if the bot should not know Community",
+        target: "role",
+        importance: "optional",
+        group: "departments",
+        consequence: "Community staff are not staff to the bot"
+    },
+    appealsDepartmentRole: {
+        kind: "string",
+        description: "Marks someone as Appeals staff. Leave unset if the bot should not know Appeals",
+        target: "role",
+        importance: "optional",
+        group: "departments",
+        consequence: "Appeals staff are not staff to the bot"
+    },
+    communityLeadRoles: {
+        kind: "stringArray",
+        description: "Community leads: Lead tier, over Community only",
+        target: "role",
+        importance: "optional",
+        group: "departments",
+        consequence: "Community has no Lead"
+    },
+    appealsLeadRoles: {
+        kind: "stringArray",
+        description: "Appeals leads: Lead tier, over Appeals only",
+        target: "role",
+        importance: "optional",
+        group: "departments",
+        consequence: "Appeals has no Lead"
+    },
+    appealsGuildId: {
+        kind: "string",
+        description: "The appeals server",
+        target: "guild",
+        importance: "optional",
+        group: "departments",
+        consequence: "Leave leaves appeals-server roles alone, and appeals are not counted"
+    },
+    appealsServerStaffRole: {
+        kind: "string",
+        description: "The base Appeals staff role in the appeals server, removed during leave",
+        target: "role",
+        importance: "optional",
+        group: "departments",
+        consequence: "Leave strips no base role in the appeals server"
+    },
+    appealsServerRankRoles: {
+        kind: "stringArray",
+        description: "Appeals rank roles in the appeals server, removed during leave if held",
+        target: "role",
+        importance: "optional",
+        group: "departments",
+        consequence: "Leave strips no rank roles in the appeals server"
+    },
+    ticketCategoryId: {
+        kind: "string",
+        description: "The category holding Moderation and Community tickets, in the community server",
+        target: "channel",
+        importance: "optional",
+        group: "departments",
+        consequence: "Community tickets are not counted"
+    },
+    communityTicketPrefixes: {
+        kind: "textArray",
+        description: "Channel name prefixes that mark a Community ticket",
+        target: "plain",
+        importance: "optional",
+        group: "departments",
+        consequence: "Community tickets are not counted"
+    },
+    appealsCategoryIds: {
+        kind: "stringArray",
+        description: "Categories whose channels are appeals, in the appeals server",
+        target: "channel",
+        importance: "optional",
+        group: "departments",
+        consequence: "Appeals are not counted"
     },
     trackedChannels: {
         kind: "stringArray",
@@ -457,6 +556,7 @@ export const GROUP_LABELS: Record<KeyGroup, string> = {
     servers: "Servers",
     roles: "Roles",
     channels: "Channels",
+    departments: "Departments",
     targets: "Targets",
     timings: "Timings",
     calendar: "Calendar"
@@ -480,8 +580,15 @@ export function isKey(value: string): value is keyof StaffBotConfig {
 }
 
 export function isArrayKey(key: keyof StaffBotConfig): boolean {
-    return CONFIG_KEYS[key].kind === "stringArray";
+    return CONFIG_KEYS[key].kind === "stringArray" || CONFIG_KEYS[key].kind === "textArray";
 }
+
+/** Keys whose roles or channels live in the appeals server rather than the community one. */
+export const APPEALS_SERVER_KEYS: ReadonlySet<keyof StaffBotConfig> = new Set([
+    "appealsServerStaffRole",
+    "appealsServerRankRoles",
+    "appealsCategoryIds"
+] as (keyof StaffBotConfig)[]);
 
 /** True when the key still holds nothing usable. */
 export function isUnset(config: StaffBotConfig, key: keyof StaffBotConfig): boolean {
@@ -508,6 +615,16 @@ export const DEFAULT_CONFIG: StaffBotConfig = {
     warningChannelId: "",
     staffOfWeekRole: "",
     trialModeratorRole: "",
+    communityDepartmentRole: "",
+    appealsDepartmentRole: "",
+    communityLeadRoles: [],
+    appealsLeadRoles: [],
+    appealsGuildId: "",
+    appealsServerStaffRole: "",
+    appealsServerRankRoles: [],
+    ticketCategoryId: "",
+    communityTicketPrefixes: [],
+    appealsCategoryIds: [],
     staffOfWeekAllowTrialModerators: false,
     staffOfWeekChannelId: "",
     // 5 days 6 hours: Saturday 06:00 when weeks start Monday 00:00.
@@ -651,6 +768,22 @@ export function parseConfigValue(key: keyof StaffBotConfig, raw: string): ParseR
                 .filter(Boolean);
             const bad = items.find((item) => !/^\d{15,25}$/.test(item));
             if (bad) return { ok: false, error: `**${bad}** is not a Discord ID.` };
+            return { ok: true, value: items };
+        }
+        case "textArray": {
+            // Channel name prefixes. Discord lowercases channel names, so the
+            // stored form is lowercase too and a match never depends on case.
+            const items = [
+                ...new Set(
+                    trimmed
+                        .split(/[\s,]+/)
+                        .map((item) => item.trim().toLowerCase())
+                        .filter(Boolean)
+                )
+            ];
+            if (items.length === 0) return { ok: false, error: "Give at least one prefix." };
+            const bad = items.find((item) => !/^[^\s#@<>]{1,100}$/u.test(item));
+            if (bad) return { ok: false, error: `**${bad}** cannot start a channel name.` };
             return { ok: true, value: items };
         }
         case "number": {

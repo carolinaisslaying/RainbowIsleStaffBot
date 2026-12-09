@@ -5,6 +5,7 @@ import {
     DEFAULT_CONFIG,
     cachedConfig,
     isArrayKey,
+    APPEALS_SERVER_KEYS,
     isKey,
     loadConfig,
     parseConfigValue,
@@ -128,6 +129,7 @@ function guildForKey(key: keyof StaffBotConfig, config: StaffBotConfig): string 
     ) {
         return config.staffGuildId;
     }
+    if (APPEALS_SERVER_KEYS.has(key)) return config.appealsGuildId;
     return config.publicGuildId;
 }
 
@@ -355,7 +357,7 @@ export const configCommand: Command = {
             const spec = CONFIG_KEYS[rawKey];
             await interaction.respond(
                 current.slice(0, 25).map((id) => ({
-                    name: `${spec.target === "role" ? "@" : "#"}${id}`.slice(0, 100),
+                    name: `${spec.target === "role" ? "@" : spec.target === "plain" ? "" : "#"}${id}`.slice(0, 100),
                     value: id
                 }))
             );
