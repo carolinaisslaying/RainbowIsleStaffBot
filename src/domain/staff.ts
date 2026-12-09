@@ -3,6 +3,12 @@ import { collections } from "../db/client.js";
 import type { RetiredCause, SotwColour, StaffDoc } from "../db/types.js";
 import { audit } from "./audit.js";
 import { LruCache } from "../util/cache.js";
+import {
+    openDepartmentFilter,
+    reconcileDepartmentSpans,
+    type Department,
+    type DepartmentSpan
+} from "./departments.js";
 
 /**
  * Discord ID to staff record, cached.
@@ -55,8 +61,28 @@ export async function findManyStaff(staffIds: ObjectId[]): Promise<Map<string, S
     return new Map(docs.map((doc) => [doc._id.toHexString(), doc]));
 }
 
+/**
+ * Everybody on the team, in every department.
+ *
+ * For leave, conduct warnings and Staff of the Week eligibility only. Anything
+ * about minutes, rings, shifts or the fortnight review wants
+ * `listModerationStaff`: a Community member read through this would be assessed
+ * at zero and sit on the leaderboard at zero. `test/departmentRosters.test.ts`
+ * holds the list of files allowed to call it.
+ */
 export async function listActiveStaff(): Promise<StaffDoc[]> {
     return collections.staff().find({ active: true }).toArray();
+}
+
+/**
+ * The Moderation team: active records with an open Moderation entry, and
+ * every record written before departments existed, which were all Moderation.
+ */
+export async function listModerationStaff(): Promise<StaffDoc[]> {
+    return collections
+        .staff()
+        .find({ active: true, ...openDepartmentFilter("moderation") })
+        .toArray();
 }
 
 /** Everybody with a record, on the team or not. */
@@ -81,16 +107,27 @@ export async function countRetiredStaff(): Promise<number> {
  * to be decided at the moment it is deferred.
  */
 export async function countHiddenStaff(): Promise<number> {
-    return collections.staff().countDocuments({ active: true, leaderboardOptOut: true });
+    return collections
+        .staff()
+        .countDocuments({ active: true, leaderboardOptOut: true, ...openDepartmentFilter("moderation") });
 }
 
 /**
- * Registration is implicit: the first time we see a member of the Moderation
- * Department, they get a record. Timezone stays null until they set it, and the
- * onboarding gate refuses every other command until they do.
+ * Registration is implicit: the first time we see a member of any department,
+ * they get a record. Timezone stays null until they set it, and the onboarding
+ * gate refuses every other command until they do.
+ *
+ * `departments` is what their roles say, when the caller knows. A record
+ * created without it has no `departments` field and reads as Moderation, as
+ * every record did before departments existed; the next role event or boot
+ * sweep writes the real answer.
  */
-export async function ensureStaff(discordId: string): Promise<StaffDoc> {
+export async function ensureStaff(discordId: string, departments?: ReadonlySet<Department>): Promise<StaffDoc> {
     const now = new Date();
+    const spans: DepartmentSpan[] | undefined =
+        departments && departments.size > 0
+            ? [...departments].map((department) => ({ department, since: now, until: null }))
+            : undefined;
     const result = await collections.staff().findOneAndUpdate(
         { discordId },
         {
@@ -104,6 +141,7 @@ export async function ensureStaff(discordId: string): Promise<StaffDoc> {
                 active: true,
                 leaderboardOptOut: false,
                 ringFace: null,
+                ...(spans ? { departments: spans } : {}),
                 createdAt: now
             },
             $set: { updatedAt: now }
@@ -299,4 +337,29 @@ export function needsTimezone(staff: StaffDoc | null): boolean {
 /** Display timezone, falling back to the accounting zone for un-onboarded staff. */
 export function displayTimezone(staff: StaffDoc | null, fallback: string): string {
     return staff?.timezone ?? fallback;
+}
+
+/**
+ * Bring a record's departments in line with the roles somebody holds, and say
+ * what moved. Writes nothing when nothing changed. The caller decides what
+ * leaving the last one means; this only keeps the history.
+ */
+export async function syncDepartments(
+    staff: Pick<StaffDoc, "_id" | "discordId" | "departments" | "joinedTeamAt">,
+    held: ReadonlySet<Department>,
+    now = new Date()
+): Promise<{ opened: Department[]; closed: Department[] }> {
+    const result = reconcileDepartmentSpans(staff.departments, held, staff.joinedTeamAt, now);
+    if (!result.changed) return { opened: [], closed: [] };
+    await collections
+        .staff()
+        .updateOne({ _id: staff._id }, { $set: { departments: result.spans, updatedAt: now } });
+    forgetStaffLookup(staff.discordId);
+    if (result.opened.length > 0 || result.closed.length > 0) {
+        await audit("staff.departments", {
+            targetStaffId: staff._id,
+            detail: { opened: result.opened, closed: result.closed }
+        });
+    }
+    return { opened: result.opened, closed: result.closed };
 }

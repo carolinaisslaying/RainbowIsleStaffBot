@@ -129,3 +129,28 @@ describe("toolbarKey", () => {
         expect(toolbarKey(toolbarView(base))).not.toBe(toolbarKey(toolbarView({ ...base, minutes: 71 })));
     });
 });
+
+describe("toolbarView outside Moderation", () => {
+    it("is leave alone: no ring, no shift, no stats", () => {
+        const view = toolbarView({ ...base, moderator: false });
+        expect(view.ring).toBeNull();
+        expect(view.heading).toBe("Your leave");
+        expect(view.buttons).toEqual(["leaveRequest"]);
+    });
+
+    it("offers ending leave early while it runs", () => {
+        const view = toolbarView({
+            ...base,
+            moderator: false,
+            leave: { kind: "active", until: at("2026-12-01T00:00:00Z"), weekExempt: true, extensionTo: null }
+        });
+        expect(view.buttons).toEqual(["leaveEnd"]);
+        expect(view.ring).toBeNull();
+        expect(view.lines.join(" ")).not.toContain("activity");
+    });
+
+    it("offers cancelling a request", () => {
+        const view = toolbarView({ ...base, moderator: false, leave: { kind: "requested", from: at("2026-12-01T00:00:00Z") } });
+        expect(view.buttons).toEqual(["leaveCancel"]);
+    });
+});

@@ -1,3 +1,4 @@
+import { inDepartment } from "./departments.js";
 import { ObjectId } from "mongodb";
 import { collections } from "../db/client.js";
 import type { StaffDoc, WeeklyStatsDoc } from "../db/types.js";
@@ -157,7 +158,10 @@ export async function rebuildWeekFor(
     config: StaffBotConfig,
     now = new Date()
 ): Promise<void> {
-    if (member.active) {
+    // Only a current moderator is owed a row for an empty week. Somebody off
+    // the team, or on it in Community or Appeals alone, is in a week's history
+    // only for minutes they actually logged.
+    if (member.active && inDepartment(member, "moderation")) {
         await rebuildWeek(member._id, window, config, now);
         return;
     }

@@ -34,7 +34,7 @@ import {
     rememberHeader,
     unremindedReviews
 } from "../domain/reviewQueue.js";
-import { findManyStaff, findStaffById, listActiveStaff } from "../domain/staff.js";
+import { findManyStaff, findStaffById, listModerationStaff } from "../domain/staff.js";
 import { fetchPublicMember, tierOf } from "../domain/permissions.js";
 import { staffChannel } from "./leaveService.js";
 import { pingExecutives, pingKey, resolvePing, resolvePingsReplyingTo } from "./pings.js";
@@ -89,7 +89,7 @@ export async function currentExecutives(
     const executives = new Set<string>();
     if (config.reviewExecutives) return executives;
     const unknown: string[] = [];
-    for (const staff of await listActiveStaff()) {
+    for (const staff of await listModerationStaff()) {
         const read = await retrying(
             () => readMember(client, config.publicGuildId, staff.discordId),
             (result) => result.kind !== "unknown"

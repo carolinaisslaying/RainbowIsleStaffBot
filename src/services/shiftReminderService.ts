@@ -1,3 +1,4 @@
+import { inDepartment } from "../domain/departments.js";
 import type { Client } from "discord.js";
 import type { ObjectId } from "mongodb";
 import type { StaffBotConfig } from "../config/guildConfig.js";
@@ -45,6 +46,8 @@ export async function noteOffShiftMessage(
 ): Promise<void> {
     const threshold = config.shiftReminderMessages;
     if (threshold <= 0) return;
+    // Only Moderation has shifts to remind anybody about.
+    if (!inDepartment(staff, "moderation")) return;
 
     const key = staff._id.toHexString();
     const now = at.getTime();

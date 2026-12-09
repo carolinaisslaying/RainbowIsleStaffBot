@@ -4,6 +4,12 @@ import { env } from "../config/env.js";
 import { log } from "../log.js";
 import { pendingOrApprovedLeaveFor } from "./leave.js";
 import { findStaffByDiscordId } from "./staff.js";
+import {
+    departmentsFromRoles,
+    leadsFromRoles,
+    openDepartments,
+    type Department
+} from "./departments.js";
 
 /**
  * Three tiers, always resolved against roles in the PUBLIC guild, never the
@@ -97,18 +103,55 @@ export function wearsOnLeaveRole(
     return member.roles.cache.has(config.onLeaveRole);
 }
 
-export function tierOf(member: GuildMember | null, config: StaffBotConfig): Tier {
-    if (!member) return "none";
+/**
+ * Where somebody stands: their tier, which departments they are in, and which
+ * they lead. Tier is the unchanged lattice; departments say what they may
+ * reach inside it.
+ */
+export interface Membership {
+    tier: Tier;
+    departments: Set<Department>;
+    leads: Set<Department>;
+}
+
+const NOBODY: Membership = { tier: "none", departments: new Set(), leads: new Set() };
+
+export function membershipOf(member: GuildMember | null, config: StaffBotConfig): Membership {
+    if (!member) return { ...NOBODY, departments: new Set(), leads: new Set() };
     // A bot is never staff, whatever roles it has been given. One that held the
     // Moderation role for a while used to pick up a staff record and stay on
     // every leaderboard after the role was gone.
-    if (member.user.bot) return "none";
-    if (hasAnyRole(member, config.executiveRoles)) return "executive";
-    if (hasAnyRole(member, config.leadRoles)) return "lead";
-    if (config.moderationDepartmentRole && member.roles.cache.has(config.moderationDepartmentRole)) {
-        return "staff";
-    }
-    return "none";
+    if (member.user.bot) return { ...NOBODY, departments: new Set(), leads: new Set() };
+    const roles = member.roles.cache;
+    const departments = departmentsFromRoles(roles, config);
+    const leads = leadsFromRoles(roles, config);
+    let tier: Tier = "none";
+    if (hasAnyRole(member, config.executiveRoles)) tier = "executive";
+    else if (leads.size > 0) tier = "lead";
+    else if (departments.size > 0) tier = "staff";
+    return { tier, departments, leads };
+}
+
+export function tierOf(member: GuildMember | null, config: StaffBotConfig): Tier {
+    return membershipOf(member, config).tier;
+}
+
+/**
+ * The departments a command sees for its caller.
+ *
+ * Roles answer first. Leave takes department roles away, so somebody whose
+ * roles show none is read from their staff record instead, which leave never
+ * touches; that is what lets a Community member on leave still reach
+ * `/leave end`. A Lead's scope is roles alone: leave never lends anybody a
+ * Lead's reach.
+ */
+export function effectiveMembership(
+    fromRoles: Membership,
+    tier: Tier,
+    staff: { departments?: { department: Department; since: Date; until?: Date | null }[] | null } | null
+): Membership {
+    if (fromRoles.departments.size > 0 || !staff) return { ...fromRoles, tier };
+    return { tier, departments: openDepartments(staff), leads: fromRoles.leads };
 }
 
 /**
@@ -176,9 +219,9 @@ export function isLeadOrAbove(tier: Tier): boolean {
 }
 
 export const TIER_LABEL: Record<Tier, string> = {
-    none: "not Moderation staff",
-    staff: "Moderation staff",
-    lead: "Lead Moderator",
+    none: "not staff",
+    staff: "staff",
+    lead: "Lead",
     executive: "Executive"
 };
 

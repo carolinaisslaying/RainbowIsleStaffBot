@@ -1,6 +1,7 @@
+import { scopeTier } from "../domain/departments.js";
 import { MessageFlags, type ButtonInteraction, type Client } from "discord.js";
 import type { StaffBotConfig } from "../config/guildConfig.js";
-import { fetchPublicMember, resolveTierAllowingLeave } from "../domain/permissions.js";
+import { fetchPublicMember, membershipOf, resolveTierAllowingLeave } from "../domain/permissions.js";
 import { beginShift, finishShift } from "../services/shiftService.js";
 import { noticeCard, type RenderedMessage } from "../render/cards.js";
 import { defer, followUp, respond } from "../discord/respond.js";
@@ -91,7 +92,11 @@ export async function handleToolbarButton(
     if (action === "leaderboard") {
         await defer(interaction, true);
         const member = await fetchPublicMember(client, config, interaction.user.id);
-        const tier = await resolveTierAllowingLeave(interaction.user.id, member, config);
+        const tier = scopeTier(
+            await resolveTierAllowingLeave(interaction.user.id, member, config),
+            membershipOf(member, config).leads,
+            "moderation"
+        );
         await respond(
             interaction,
             // Always a private reply here, so the footnote says so.

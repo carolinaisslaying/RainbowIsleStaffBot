@@ -8,7 +8,8 @@ import type {
 } from "discord.js";
 import type { StaffDoc } from "../db/types.js";
 import type { StaffBotConfig } from "../config/guildConfig.js";
-import type { Tier } from "../domain/permissions.js";
+import type { Membership, Tier } from "../domain/permissions.js";
+import type { Department } from "../domain/departments.js";
 
 export interface CommandContext {
     client: Client;
@@ -19,11 +20,19 @@ export interface CommandContext {
     /** The caller as a member of the PUBLIC guild, where roles live. */
     member: GuildMember | null;
     tier: Tier;
+    /**
+     * The caller's departments and the departments they lead, with `tier`
+     * as above. Leave-aware: somebody whose roles leave took is read from
+     * their record (`effectiveMembership`).
+     */
+    membership: Membership;
 }
 
 export interface SubcommandRule {
     /** Minimum tier for this subcommand. Stricter than the command's wins. */
     tier?: Tier;
+    /** Departments this subcommand is for. Folded with the command's; the intersection wins. */
+    departments?: readonly Department[];
     /**
      * Whether an un-onboarded member may run this. Only /settings timezone
      * may, for obvious reasons.
@@ -45,6 +54,13 @@ export interface Command {
      * where Discord has no way to gate on anything.
      */
     tier: Tier;
+    /**
+     * The departments a caller must be in, any one of them. Absent is any
+     * department. Executives pass whatever it says. Discord cannot hide a
+     * command from one member, so the dispatcher refuses rather than the
+     * picker: `/shift` is in a Community member's list and refused there.
+     */
+    departments?: readonly Department[];
     /**
      * Restrict to the administrators seeded at deployment, above and beyond
      * `tier`.

@@ -1,3 +1,4 @@
+import type { DepartmentSpan } from "../domain/departments.js";
 import type { Binary, ObjectId } from "mongodb";
 
 /**
@@ -50,6 +51,12 @@ export interface StaffDoc {
      * bot. Absent or null means none is known to be there.
      */
     toolbar?: { channelId: string; messageId: string } | null;
+    /**
+     * Which departments they are in, and were. An open entry (`until` null) is
+     * one they are in now. Absent is a record written before departments
+     * existed and reads as Moderation since `joinedTeamAt` (`openDepartments`).
+     */
+    departments?: DepartmentSpan[];
     createdAt: Date;
     updatedAt: Date;
 }

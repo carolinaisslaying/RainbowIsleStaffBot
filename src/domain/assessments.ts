@@ -17,7 +17,7 @@ import {
     weekLeave,
     type LeaveSpan
 } from "./leaveDays.js";
-import { listActiveStaff } from "./staff.js";
+import { listModerationStaff } from "./staff.js";
 import { excludedAsExecutive, executiveFlagToWrite } from "./review.js";
 import { weekWindowFor, type WeekWindow } from "./weekly.js";
 import { audit } from "./audit.js";
@@ -282,7 +282,7 @@ export async function assessFortnight(
     rehearsal = false,
     executives: ReadonlySet<string> = new Set()
 ): Promise<FortnightAssessmentDoc[]> {
-    const staff = await listActiveStaff();
+    const staff = await listModerationStaff();
     const saved: FortnightAssessmentDoc[] = [];
     for (const member of staff) {
         // A fortnight assessed before keeps the rules it was first assessed

@@ -30,7 +30,7 @@ export function isToolbarCustomId(customId: string): boolean {
     return customId.startsWith(`${TOOLBAR_NAMESPACE}:`);
 }
 
-type Ring = ToolbarView["ring"];
+type Ring = NonNullable<ToolbarView["ring"]>;
 
 /** The ring sits on the same square canvas as the rings card's outer ring, so the two read as one. */
 const CANVAS = RING_CANVAS;
@@ -102,12 +102,7 @@ function describeRing(ring: Ring): string {
 }
 
 export function toolbarCard(view: ToolbarView): RenderedMessage {
-    const description = describeRing(view.ring);
-    const section = new SectionBuilder()
-        .addTextDisplayComponents(text([`### ${view.heading}`, ...view.lines.map((line) => `-# ${line}`)].join("\n")))
-        .setThumbnailAccessory(
-            new ThumbnailBuilder().setURL(`attachment://${TOOLBAR_RING_FILE}`).setDescription(description)
-        );
+    const body = text([`### ${view.heading}`, ...view.lines.map((line) => `-# ${line}`)].join("\n"));
 
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         view.buttons.map((id) =>
@@ -119,10 +114,21 @@ export function toolbarCard(view: ToolbarView): RenderedMessage {
         )
     );
 
-    const container = new ContainerBuilder()
-        .setAccentColor(ACCENT[view.accent])
-        .addSectionComponents(section)
-        .addActionRowComponents(row);
+    const container = new ContainerBuilder().setAccentColor(ACCENT[view.accent]);
+
+    // Outside Moderation there is no ring, so no thumbnail and no file.
+    if (!view.ring) {
+        container.addTextDisplayComponents(body).addActionRowComponents(row);
+        return { components: [container], files: [], flags: V2_FLAGS | MessageFlags.SuppressNotifications };
+    }
+
+    const description = describeRing(view.ring);
+    const section = new SectionBuilder()
+        .addTextDisplayComponents(body)
+        .setThumbnailAccessory(
+            new ThumbnailBuilder().setURL(`attachment://${TOOLBAR_RING_FILE}`).setDescription(description)
+        );
+    container.addSectionComponents(section).addActionRowComponents(row);
 
     return {
         components: [container],

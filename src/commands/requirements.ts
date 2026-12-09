@@ -1,10 +1,13 @@
 import type { Command } from "./types.js";
 import { atLeast, type Tier } from "../domain/permissions.js";
+import { foldDepartments, type Department } from "../domain/departments.js";
 
 export interface Requirements {
     /** The path to name in a refusal: `warnings issue`, or `config` alone. */
     path: string;
     tier: Tier;
+    /** Any one of these, or any department when absent. */
+    departments: readonly Department[] | undefined;
     bypassOnboarding: boolean;
 }
 
@@ -15,7 +18,7 @@ export interface Requirements {
  * picker, and a subcommand reachable below that would be one nobody can see.
  */
 export function requirementsFor(
-    command: Pick<Command, "tier" | "subcommands"> & { data: { name: string } },
+    command: Pick<Command, "tier" | "subcommands" | "departments"> & { data: { name: string } },
     subcommand: string | null
 ): Requirements {
     const rule = subcommand ? command.subcommands?.[subcommand] : undefined;
@@ -23,6 +26,7 @@ export function requirementsFor(
     return {
         path: subcommand ? `${command.data.name} ${subcommand}` : command.data.name,
         tier,
+        departments: foldDepartments(command.departments, rule?.departments),
         bypassOnboarding: rule?.bypassOnboarding === true
     };
 }

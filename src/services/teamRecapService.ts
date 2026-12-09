@@ -1,3 +1,4 @@
+import { openDepartmentFilter } from "../domain/departments.js";
 import { ObjectId } from "mongodb";
 import type { Client } from "discord.js";
 import { collections } from "../db/client.js";
@@ -49,10 +50,16 @@ export async function buildTeamRecap(
               .reduce((sum, row) => sum + row.activityMinutes, 0)
         : null;
 
+    // "Retired" here is "not on the Moderation team now": off the team, or on
+    // it in another department alone. Their minutes count; their heads do not.
     const retired = new Set(
-        (await collections.staff().find({ active: false }).project({ _id: 1 }).toArray()).map((doc) =>
-            doc._id.toHexString()
-        )
+        (
+            await collections
+                .staff()
+                .find({ $nor: [{ active: true, ...openDepartmentFilter("moderation") }] })
+                .project({ _id: 1 })
+                .toArray()
+        ).map((doc) => doc._id.toHexString())
     );
     const summary = summariseTeamWeek(
         rows.map((row) => ({

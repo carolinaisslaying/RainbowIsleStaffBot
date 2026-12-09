@@ -1,3 +1,4 @@
+import { scopeTier } from "../domain/departments.js";
 import { SlashCommandBuilder, type Client } from "discord.js";
 import type { StaffBotConfig } from "../config/guildConfig.js";
 import type { StaffDoc } from "../db/types.js";
@@ -21,6 +22,7 @@ import { showLeaderboard } from "./leaderboard.js";
 
 export const statsCommand: Command = {
     tier: "staff",
+    departments: ["moderation"],
     data: new SlashCommandBuilder()
         .setName("stats")
         .setDescription("Your activity rings and the team leaderboard")
@@ -68,12 +70,13 @@ export const statsCommand: Command = {
     }
 };
 
-async function showRings({ client, config, interaction, staff, tier }: CommandContext) {
+async function showRings({ client, config, interaction, staff, tier, membership }: CommandContext) {
     const target = interaction.options.getUser("user");
     const isSelf = !target || target.id === interaction.user.id;
 
-    // Self is always permitted. Anyone else needs Lead or Executive.
-    if (!isSelf && !isLeadOrAbove(tier)) {
+    // Self is always permitted. Anyone else needs a Moderation Lead or an
+    // Executive: rings are Moderation's, and so is reading somebody else's.
+    if (!isSelf && !isLeadOrAbove(scopeTier(tier, membership.leads, "moderation"))) {
         await respond(
             interaction,
             errorCard("Viewing another member's rings requires Lead or Executive.")

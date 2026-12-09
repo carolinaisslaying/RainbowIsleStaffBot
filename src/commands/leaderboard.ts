@@ -1,7 +1,8 @@
+import { scopeTier } from "../domain/departments.js";
 import type { CommandContext } from "./types.js";
 import type { StaffDoc } from "../db/types.js";
 import { collections } from "../db/client.js";
-import { countHiddenStaff, listActiveStaff } from "../domain/staff.js";
+import { countHiddenStaff, listModerationStaff } from "../domain/staff.js";
 import { countMinutesBetween } from "../domain/activity.js";
 import { staffExemptDuring } from "../domain/leave.js";
 import { weekWindowFor } from "../domain/weekly.js";
@@ -39,7 +40,7 @@ export async function buildLeaderboard(
     config: import("../config/guildConfig.js").StaffBotConfig,
     now = new Date()
 ): Promise<{ entries: LeaderboardEntry[]; label: string; target: number }> {
-    const staff = await listActiveStaff();
+    const staff = await listModerationStaff();
 
     if (scope === "alltime") {
         const rows = await collections
@@ -118,8 +119,11 @@ export async function showLeaderboard({
     config,
     interaction,
     staff,
-    tier
+    tier: callerTier,
+    membership
 }: CommandContext): Promise<void> {
+    // A Lead of another department sees Moderation's leaderboard as staff do.
+    const tier = scopeTier(callerTier, membership.leads, "moderation");
     // Decided before the defer, because ephemerality is fixed at defer time
     // and cannot be changed on the edit. One count is cheap enough to run
     // inside the three seconds Discord allows; building the leaderboard is

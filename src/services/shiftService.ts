@@ -1,3 +1,4 @@
+import { inDepartment } from "../domain/departments.js";
 import type { Client } from "discord.js";
 import { ObjectId } from "mongodb";
 import type { ShiftDoc, ShiftEndReason, StaffDoc } from "../db/types.js";
@@ -165,6 +166,17 @@ export async function beginShift(
      */
     guildId?: string | null
 ): Promise<StartResult> {
+    // Shifts are Moderation's. The command is refused before this by its
+    // department rule; this is for every other way in, a button included.
+    if (!inDepartment(staff, "moderation")) {
+        return {
+            ok: false,
+            card: noticeCard("Shifts are for the Moderation team", "There is nothing to start here.", {
+                ephemeral: true
+            })
+        };
+    }
+
     const existing = await getOpenShift(staff._id);
     if (existing) return { ok: false, card: alreadyOnShiftCard(existing, config, guildId) };
 

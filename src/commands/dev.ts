@@ -8,7 +8,7 @@ import {
     countRetiredStaff,
     findStaffByDiscordId,
     findStaffById,
-    listActiveStaff
+    listModerationStaff
 } from "../domain/staff.js";
 import { sweepBlock } from "../services/retirementService.js";
 import { staffDisplayName } from "../discord/displayName.js";
@@ -211,7 +211,7 @@ export const devCommand: Command = {
                 // for next week, one sample draw. Nothing is recorded.
                 const slots = await weekSlots(config);
                 const standings = [];
-                for (const member of await listActiveStaff()) {
+                for (const member of await listModerationStaff()) {
                     standings.push({
                         staffId: member._id.toHexString(),
                         minutes: await countMinutesBetween(member._id, slots.current.start, new Date())

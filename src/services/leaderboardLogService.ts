@@ -1,3 +1,4 @@
+import { inDepartment } from "../domain/departments.js";
 import type { Client, SendableChannels } from "discord.js";
 import { collections } from "../db/client.js";
 import type { StaffBotConfig } from "../config/guildConfig.js";
@@ -51,7 +52,8 @@ export async function buildLeaderboardLog(
         const member = byId.get(row.staffId.toHexString());
         // A rollup whose member has since been removed has nobody to name.
         if (!member) return [];
-        if (!appearsInClosedWeek({ active: member.active, minutes: row.activityMinutes })) return [];
+        const moderating = member.active && inDepartment(member, "moderation");
+        if (!appearsInClosedWeek({ active: moderating, minutes: row.activityMinutes })) return [];
         return [
             {
                 member: { staff: member, rollup: row },

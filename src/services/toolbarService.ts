@@ -1,3 +1,4 @@
+import { inDepartment } from "../domain/departments.js";
 import { DiscordAPIError, MessageFlags, type Client, type DMChannel } from "discord.js";
 import { ObjectId } from "mongodb";
 import { loadConfig, type StaffBotConfig } from "../config/guildConfig.js";
@@ -102,7 +103,8 @@ export async function toolbarInputFor(
         target: ring.activityTarget,
         carried: ring.carriedMinutes,
         weeklyTarget: config.weeklyTargetMinutes,
-        state: ring.state
+        state: ring.state,
+        moderator: inDepartment(staff, "moderation")
     };
 }
 

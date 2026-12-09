@@ -1,3 +1,4 @@
+import { scopeTier } from "../domain/departments.js";
 import { ContainerBuilder, SlashCommandBuilder } from "discord.js";
 import type { Command, CommandContext } from "./types.js";
 import {
@@ -29,6 +30,7 @@ function autoEndAt(pausedFrom: Date, config: { autoEndAfterAwayMinutes: number }
 
 export const shiftCommand: Command = {
     tier: "staff",
+    departments: ["moderation"],
     subcommands: {
         terminate: { tier: "executive" }
     },
@@ -206,12 +208,13 @@ async function terminateShift({ client, config, interaction }: CommandContext): 
     );
 }
 
-async function showHistory({ config, interaction, staff, tier }: CommandContext): Promise<void> {
+async function showHistory({ config, interaction, staff, tier, membership }: CommandContext): Promise<void> {
     const target = interaction.options.getUser("user");
     const isSelf = !target || target.id === interaction.user.id;
 
-    // Your own is always yours to read. Anyone else's is Lead and above.
-    if (!isSelf && !isLeadOrAbove(tier)) {
+    // Your own is always yours to read. Anyone else's is a Moderation Lead's
+    // and above: a Lead of another department is staff here.
+    if (!isSelf && !isLeadOrAbove(scopeTier(tier, membership.leads, "moderation"))) {
         await respond(
             interaction,
             errorCard("Viewing another member's shift history requires Lead or Executive.")

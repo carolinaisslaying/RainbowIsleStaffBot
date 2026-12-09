@@ -107,3 +107,77 @@ describe("the registered layout", () => {
         }
     });
 });
+
+describe("department rules", () => {
+    it("folds a subcommand's departments with the command's, keeping the intersection", () => {
+        const folded = requirementsFor(
+            {
+                tier: "staff",
+                departments: ["moderation", "community"],
+                subcommands: { only: { departments: ["community", "appeals"] } },
+                data: { name: "thing" }
+            },
+            "only"
+        );
+        expect(folded.departments).toEqual(["community"]);
+    });
+
+    it("never lets a subcommand widen the command's departments", () => {
+        const folded = requirementsFor(
+            {
+                tier: "staff",
+                departments: ["moderation"],
+                subcommands: { wide: { departments: ["moderation", "community", "appeals"] } },
+                data: { name: "thing" }
+            },
+            "wide"
+        );
+        expect(folded.departments).toEqual(["moderation"]);
+    });
+
+    it("keeps shifts, rings and Moderation's settings for Moderation, and leave for everybody", async () => {
+        const { commandsByName } = await import("../src/commands/index.js");
+        const { departmentsPermit } = await import("../src/domain/departments.js");
+        const communityOnly = new Set(["community"] as const);
+        const refused = [
+            ["shift", "start"],
+            ["stats", "rings"],
+            ["stats", "leaderboard"],
+            ["settings", "face"],
+            ["settings", "privacy"],
+            ["settings", "shift-reminders"]
+        ];
+        for (const [name, sub] of refused) {
+            const required = requirementsFor(commandsByName.get(name!)!, sub!);
+            expect(departmentsPermit(required.departments, communityOnly, false), `${name} ${sub}`).toBe(false);
+            expect(departmentsPermit(required.departments, communityOnly, true), `${name} ${sub} exec`).toBe(true);
+        }
+        const allowed = [
+            ["leave", "request"],
+            ["leave", "end"],
+            ["warnings", "view"],
+            ["settings", "timezone"],
+            ["settings", "sotw-colour"],
+            ["settings", "export"]
+        ];
+        for (const [name, sub] of allowed) {
+            const required = requirementsFor(commandsByName.get(name!)!, sub!);
+            expect(departmentsPermit(required.departments, communityOnly, false), `${name} ${sub}`).toBe(true);
+        }
+    });
+
+    it("names only real departments in every rule", async () => {
+        const { commands } = await import("../src/commands/index.js");
+        const { DEPARTMENTS } = await import("../src/domain/departments.js");
+        for (const entry of commands) {
+            for (const department of entry.departments ?? []) {
+                expect(DEPARTMENTS, entry.data.name).toContain(department);
+            }
+            for (const [sub, rule] of Object.entries(entry.subcommands ?? {})) {
+                for (const department of rule.departments ?? []) {
+                    expect(DEPARTMENTS, `${entry.data.name} ${sub}`).toContain(department);
+                }
+            }
+        }
+    });
+});

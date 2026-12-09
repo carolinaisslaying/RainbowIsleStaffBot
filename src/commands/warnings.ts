@@ -1,3 +1,4 @@
+import { leadReaches, openDepartments } from "../domain/departments.js";
 import { SlashCommandBuilder } from "discord.js";
 import type { Command, CommandContext } from "./types.js";
 import { fetchPublicMember, isLeadOrAbove, resolveTier } from "../domain/permissions.js";
@@ -53,12 +54,13 @@ export const warningsCommand: Command = {
     }
 };
 
-async function viewWarnings({ client, config, interaction, staff, tier }: CommandContext) {
+async function viewWarnings({ client, config, interaction, staff, tier, membership }: CommandContext) {
     const target = interaction.options.getUser("user");
+    const other = target && target.id !== interaction.user.id;
 
     // Anyone may read their own record; reading somebody else's is the audit
     // capacity a Lead holds, and the tier that issues them.
-    if (target && target.id !== interaction.user.id && !isLeadOrAbove(tier)) {
+    if (other && !isLeadOrAbove(tier)) {
         await respond(
             interaction,
             errorCard(
@@ -75,6 +77,20 @@ async function viewWarnings({ client, config, interaction, staff, tier }: Comman
     const subject = target ? await findStaffByDiscordId(target.id) : staff;
     if (!subject) {
         await respond(interaction, errorCard(`<@${target?.id}> has no staff record.`));
+        return;
+    }
+
+    // A Lead reads the record of somebody in a department they lead, and all
+    // of it: warnings belong to the person, not to the department they were
+    // in when one was issued.
+    if (other && !leadReaches(tier, membership.leads, openDepartments(subject))) {
+        await respond(
+            interaction,
+            errorCard(
+                `<@${subject.discordId}> is not in a department you lead, so their warnings are ` +
+                    "for Executives and their own Leads."
+            )
+        );
         return;
     }
 

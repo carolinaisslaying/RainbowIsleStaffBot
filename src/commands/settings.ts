@@ -41,7 +41,11 @@ export const settingsCommand: Command = {
     tier: "staff",
     subcommands: {
         // The only thing an un-onboarded member may run, for obvious reasons.
-        timezone: { bypassOnboarding: true }
+        timezone: { bypassOnboarding: true },
+        // Rings, the leaderboard and shifts are Moderation's alone.
+        face: { departments: ["moderation"] },
+        privacy: { departments: ["moderation"] },
+        "shift-reminders": { departments: ["moderation"] }
     },
     data: new SlashCommandBuilder()
         .setName("settings")

@@ -16,7 +16,7 @@ import { activeLeaveFor, leaveOverlapping, pendingSpansOverlapping } from "../do
 import { weekLeave } from "../domain/leaveDays.js";
 import { fetchPublicMember, tierOf, wearsOnLeaveRole } from "../domain/permissions.js";
 import { ringStateFor } from "../domain/rings.js";
-import { listActiveStaff } from "../domain/staff.js";
+import { listModerationStaff } from "../domain/staff.js";
 import { tryDm } from "../discord/roles.js";
 import { claimFortnightReminder } from "./notifications.js";
 import { fortnightReminderCard } from "../render/fortnightReminder.js";
@@ -40,7 +40,7 @@ export async function deliverFortnightReminders(
     const rules = rulesFrom(config);
     let sent = 0;
 
-    for (const staff of await listActiveStaff()) {
+    for (const staff of await listModerationStaff()) {
         const zone = staff.timezone ?? config.accountingTimezone;
         if (!fortnightReminderDue(now, window.end, localHourIn(now, zone))) continue;
 

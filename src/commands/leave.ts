@@ -1,3 +1,4 @@
+import { leadReaches, openDepartments } from "../domain/departments.js";
 import {
     SlashCommandBuilder,
     type ButtonInteraction,
@@ -141,7 +142,7 @@ export const leaveCommand: Command = {
             sub.setName("list").setDescription("Current and upcoming leave (Lead and Executive)")
         ),
 
-    async execute({ client, config, interaction, staff, tier }) {
+    async execute({ client, config, interaction, staff, tier, membership }) {
         const sub = interaction.options.getSubcommand();
         const zone = staff.timezone ?? config.accountingTimezone;
         const now = new Date();
@@ -206,8 +207,16 @@ export const leaveCommand: Command = {
         }
 
         await defer(interaction, true);
-        const records = await currentAndUpcomingLeave();
         const isExecutive = tier === "executive";
+        // A Lead sees the leave of people in the departments they lead, by the
+        // rule /warnings view uses; an Executive sees everybody's.
+        const records = [];
+        for (const record of await currentAndUpcomingLeave()) {
+            const subject = await findStaffById(record.staffId);
+            if (isExecutive || (subject && leadReaches(tier, membership.leads, openDepartments(subject)))) {
+                records.push(record);
+            }
+        }
 
         const container = new ContainerBuilder()
             .setAccentColor(COLOUR.report)

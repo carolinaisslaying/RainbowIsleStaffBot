@@ -22,6 +22,8 @@ import {
 import {
     atLeast,
     bootstrapAdminsConfigured,
+    effectiveMembership,
+    membershipOf,
     fetchPublicMember,
     isBootstrapAdmin,
     seededGatePermits,
@@ -29,6 +31,7 @@ import {
     resolveTierAllowingLeave
 } from "../domain/permissions.js";
 import { EMOJI } from "../render/emoji.js";
+import { departmentsPermit, inDepartment, scopeTier, teamsPhrase } from "../domain/departments.js";
 import { errorCard, faceSetupCard, noticeCard, timezoneSetupCard } from "../render/cards.js";
 import { FACES, faceFor } from "../render/faces.js";
 import { respond, sendOptions } from "../discord/respond.js";
@@ -135,7 +138,7 @@ export function registerInteractionHandler(client: Client): void {
                 await respond(
                     interaction,
                     errorCard(
-                        "This bot is for the Moderation Department. You do not hold the " +
+                        "This bot is for staff. You do not hold a " +
                             `department role in ${publicGuildName()}.` +
                             (bootstrapAdminsConfigured()
                                 ? ""
@@ -183,7 +186,21 @@ export function registerInteractionHandler(client: Client): void {
                 return;
             }
 
-            const staff = await ensureStaff(interaction.user.id);
+            const fromRoles = membershipOf(member, config);
+            const known = await findStaffByDiscordId(interaction.user.id);
+            const membership = effectiveMembership(fromRoles, tier, known);
+            if (!departmentsPermit(required.departments, membership.departments, tier === "executive")) {
+                await respond(
+                    interaction,
+                    errorCard(
+                        `${cmd(required.path, interaction.guildId)} is for ` +
+                            `${teamsPhrase(required.departments ?? [])}.`
+                    )
+                );
+                return;
+            }
+
+            const staff = await ensureStaff(interaction.user.id, fromRoles.departments);
 
             // The onboarding gate, in two steps. Timezone first because it is
             // functional and everything else reads wrong without it; the ring
@@ -194,12 +211,13 @@ export function registerInteractionHandler(client: Client): void {
                 return;
             }
 
-            if (needsRingFace(staff) && !required.bypassOnboarding) {
+            // Only Moderation has rings, so only Moderation is asked for a face.
+            if (needsRingFace(staff) && membership.departments.has("moderation") && !required.bypassOnboarding) {
                 await respond(interaction, faceSetupCard(FACES, interaction.guildId));
                 return;
             }
 
-            await command.execute({ client, config, interaction, staff, member, tier });
+            await command.execute({ client, config, interaction, staff, member, tier, membership });
 
             // A new member's first command gives them a toolbar.
             if (staff.active && !staff.toolbar) refreshToolbarSoon(client, staff._id);
@@ -485,7 +503,8 @@ async function routeButton(client: Client, interaction: import("discord.js").But
         // Straight into the second question rather than saying "saved" and
         // making them run a command to be asked it. Onboarding is two choices;
         // it should feel like two choices, not like being refused twice.
-        if (needsRingFace(staff)) {
+        const moderator = inDepartment(staff, "moderation");
+        if (needsRingFace(staff) && moderator) {
             await interaction.update(
                 sendOptions(faceSetupCard(FACES, interaction.guildId)) as never
             );
@@ -497,8 +516,10 @@ async function routeButton(client: Client, interaction: import("discord.js").But
                 noticeCard(
                     "Timezone saved",
                     `**${zone}**. You can use every other command now.\n\n` +
-                        "-# Display only: your totals, rings, leaderboard position and " +
-                        "fortnight review run on the same weeks as everyone else's.",
+                        (moderator
+                            ? "-# Display only: your totals, rings, leaderboard position and " +
+                              "fortnight review run on the same weeks as everyone else's."
+                            : "-# Leave dates are read and shown in it."),
                     { colour: COLOUR.approved, emoji: EMOJI.clock }
                 )
             ) as never
@@ -531,7 +552,11 @@ async function routeButton(client: Client, interaction: import("discord.js").But
         const staff = await findStaffByDiscordId(interaction.user.id);
         if (!staff) return;
         const member = await fetchPublicMember(client, config, interaction.user.id);
-        const tier = resolveTier(interaction.user.id, member, config);
+        const tier = scopeTier(
+            resolveTier(interaction.user.id, member, config),
+            membershipOf(member, config).leads,
+            "moderation"
+        );
 
         // Paging edits the message the buttons are on, and anyone can press
         // them. So on a leaderboard sitting in a channel, the next page is

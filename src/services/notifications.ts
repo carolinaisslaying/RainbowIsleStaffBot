@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import type { StaffBotConfig } from "../config/guildConfig.js";
 import { collections } from "../db/client.js";
 import { tryDm } from "../discord/roles.js";
-import { findStaffById, listActiveStaff } from "../domain/staff.js";
+import { findStaffById, listModerationStaff } from "../domain/staff.js";
 import {
     computeStreak,
     currentWeekStats,
@@ -184,7 +184,7 @@ export async function deliverDueRecaps(
     now = new Date()
 ): Promise<number> {
     const closed = previousWeekWindow(now, config);
-    const staff = await listActiveStaff();
+    const staff = await listModerationStaff();
     let sent = 0;
 
     // Team total for the closed week, quoted in every recap.
