@@ -27,7 +27,7 @@ export interface DepartmentSpan {
 }
 
 type DepartmentKey = "moderationDepartmentRole" | "communityDepartmentRole" | "appealsDepartmentRole";
-type LeadKey = "leadRoles" | "communityLeadRoles" | "appealsLeadRoles";
+type LeadKey = "moderationLeadRoles" | "communityLeadRoles" | "appealsLeadRoles";
 
 const ROLE_KEY: Record<Department, DepartmentKey> = {
     moderation: "moderationDepartmentRole",
@@ -36,7 +36,7 @@ const ROLE_KEY: Record<Department, DepartmentKey> = {
 };
 
 const LEAD_KEY: Record<Department, LeadKey> = {
-    moderation: "leadRoles",
+    moderation: "moderationLeadRoles",
     community: "communityLeadRoles",
     appeals: "appealsLeadRoles"
 };

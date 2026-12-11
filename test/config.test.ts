@@ -10,11 +10,11 @@ afterEach(() => {
 
 describe("config value parsing", () => {
     it("accepts a bare snowflake for a role key", () => {
-        expect(parseConfigValue("availabilityRole", ROLE)).toEqual({ ok: true, value: ROLE });
+        expect(parseConfigValue("moderationAvailabilityRole", ROLE)).toEqual({ ok: true, value: ROLE });
     });
 
     it("accepts a pasted role mention and stores the ID underneath", () => {
-        expect(parseConfigValue("availabilityRole", `<@&${ROLE}>`)).toEqual({
+        expect(parseConfigValue("moderationAvailabilityRole", `<@&${ROLE}>`)).toEqual({
             ok: true,
             value: ROLE
         });
@@ -43,7 +43,7 @@ describe("config value parsing", () => {
     });
 
     it("rejects a list containing a non-snowflake", () => {
-        const result = parseConfigValue("leadRoles", `${ROLE} Moderator`);
+        const result = parseConfigValue("moderationLeadRoles", `${ROLE} Moderator`);
         expect(result.ok).toBe(false);
     });
 

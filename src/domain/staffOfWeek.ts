@@ -93,7 +93,7 @@ export function refusalText(reason: Refusal, name: string): string {
         case "executive":
             return `**${name}** is an Executive, and Executives cannot be Staff of the Week.`;
         case "onTrial":
-            return `**${name}** is on trial, and moderators on trial cannot be Staff of the Week.`;
+            return `**${name}** is on trial, and staff on trial cannot be Staff of the Week.`;
         case "recentHolder":
             return (
                 `**${name}** was Staff of the Week in one of the last two weeks, so they ` +

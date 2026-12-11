@@ -3,6 +3,7 @@ import {
     DEFAULT_CONFIG,
     isArrayKey,
     parseConfigValue,
+    RENAMED_KEYS,
     type StaffBotConfig
 } from "./guildConfig.js";
 
@@ -133,7 +134,14 @@ export function readImport(raw: string, current: StaffBotConfig): ImportReport {
     const changes: ConfigChange[] = [];
     const unchanged: (keyof StaffBotConfig)[] = [];
 
-    for (const [name, value] of entries) {
+    for (const [given, value] of entries) {
+        // An export made before a key was renamed still reads back.
+        const renamed = Object.hasOwn(RENAMED_KEYS, given) ? RENAMED_KEYS[given] : undefined;
+        const name = renamed ?? given;
+        if (renamed && Object.hasOwn(parsed as object, renamed)) {
+            problems.push(`**${given}** and **${renamed}** are the same key under two names. Keep one.`);
+            continue;
+        }
         if (!(name in CONFIG_KEYS)) {
             // Named and refused rather than skipped: a typo that imports
             // silently looks exactly like a setting that did not take.

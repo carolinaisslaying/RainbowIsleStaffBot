@@ -30,7 +30,7 @@ import {
 } from "./cards.js";
 import { COLOUR } from "./theme.js";
 import { formatDuration, ts } from "../time/format.js";
-import { EMOJI, emojiForColour } from "./emoji.js";
+import { DEPARTMENT_EMOJI, EMOJI, emojiForColour } from "./emoji.js";
 import { cmd } from "../discord/commandMentions.js";
 
 /**
@@ -102,6 +102,15 @@ function isDefault(config: StaffBotConfig, key: keyof StaffBotConfig): boolean {
         return current.length === fallback.length;
     }
     return current === fallback;
+}
+
+/** A department's own block opens under its emoji, as it does on Staff of the Week. */
+function groupHeading(group: KeyGroup): string {
+    const mark =
+        group === "moderation" || group === "community" || group === "appeals"
+            ? `${DEPARTMENT_EMOJI[group]} `
+            : "";
+    return `${mark}${GROUP_LABELS[group]}`;
 }
 
 function groupBlock(
@@ -231,25 +240,23 @@ export function configViewCard(
         groups.forEach((group, index) => {
             if (index > 0) container.addSeparatorComponents(separator());
             container.addTextDisplayComponents(
-                text(`### ${GROUP_LABELS[group]}\n${groupBlock(group, config, guildNames)}`)
+                text(`### ${groupHeading(group)}\n${groupBlock(group, config, guildNames)}`)
             );
         });
         return container;
     };
 
-    const wiring = block(new ContainerBuilder().setAccentColor(COLOUR.admin), [
-        "servers",
-        "roles",
-        "channels"
-    ]);
+    const container = (groups: KeyGroup[]) =>
+        block(new ContainerBuilder().setAccentColor(COLOUR.admin), groups);
 
-    const departments = block(new ContainerBuilder().setAccentColor(COLOUR.admin), ["departments"]);
-
-    const policy = block(new ContainerBuilder().setAccentColor(COLOUR.admin), [
-        "targets",
-        "timings",
-        "calendar"
-    ]);
+    // Shared wiring first, then one block per department, so a key's place
+    // says whose it is: Moderation's rings and shifts never sit among the
+    // keys every department reads.
+    const wiring = container(["servers", "team"]);
+    const moderation = container(["moderation", "targets", "shifts"]);
+    const community = container(["community"]);
+    const appeals = container(["appeals"]);
+    const policy = container(["staffOfWeek", "calendar"]);
 
     // The two transfer buttons ride on the policy block rather than on the
     // status block at the top. Someone reading down the card has seen what the
@@ -274,7 +281,14 @@ export function configViewCard(
     // lists every key and none of their consequences is a card that reads as
     // healthy while the bot assesses nobody.
     const warnings = [...configWarnings(config, new Date()), ...extraWarnings];
-    const containers = [statusContainer(config, setCommand), wiring, departments, policy];
+    const containers = [
+        statusContainer(config, setCommand),
+        wiring,
+        moderation,
+        community,
+        appeals,
+        policy
+    ];
 
     if (warnings.length > 0) {
         const problems = new ContainerBuilder()

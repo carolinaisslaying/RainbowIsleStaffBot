@@ -320,7 +320,7 @@ export const adminCommand: Command = {
                 config.communityDepartmentRole,
                 config.appealsDepartmentRole,
                 ...config.staffRankRoles,
-                ...config.leadRoles,
+                ...config.moderationLeadRoles,
                 ...config.communityLeadRoles,
                 ...config.appealsLeadRoles,
                 ...config.executiveRoles

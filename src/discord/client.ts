@@ -55,7 +55,7 @@ export async function assertRoleHierarchy(
     const highest = me.roles.highest;
 
     const managed = [
-        config.availabilityRole,
+        config.moderationAvailabilityRole,
         config.moderationDepartmentRole,
         config.communityDepartmentRole,
         config.appealsDepartmentRole,

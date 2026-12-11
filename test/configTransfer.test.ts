@@ -255,3 +255,20 @@ describe("the cards the operator actually sees", () => {
         expect(json).toContain("Commands are registered per server");
     });
 });
+
+describe("an export made before a key was renamed", () => {
+    it("reads an old name as its new one", () => {
+        const report = readImport(JSON.stringify({ leadRoles: [ROLE], trialModeratorRole: ROLE }), current);
+        expect(report.ok).toBe(true);
+        expect(report.changes.map((change) => change.key).sort()).toEqual(["moderationLeadRoles", "trialStaffRole"]);
+    });
+
+    it("refuses one key given under both names", () => {
+        const report = readImport(
+            JSON.stringify({ leadRoles: [ROLE], moderationLeadRoles: [ROLE] }),
+            current
+        );
+        expect(report.ok).toBe(false);
+        expect(report.problems.join(" ")).toContain("same key under two names");
+    });
+});

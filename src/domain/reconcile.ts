@@ -11,7 +11,7 @@ import type { ShiftDoc } from "../db/types.js";
  */
 
 export interface ReconcileInput {
-    /** Discord IDs currently holding availabilityRole in the public guild. */
+    /** Discord IDs currently holding moderationAvailabilityRole in the public guild. */
     roleHolders: string[];
     /** Every shift document with endedAt: null. */
     openShifts: ShiftDoc[];

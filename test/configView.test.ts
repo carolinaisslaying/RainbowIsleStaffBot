@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
     adoptLegacyReviewChannel,
+    adoptRenamedKeys,
     CONFIG_KEYS,
     DEFAULT_CONFIG,
     isArrayKey,
     isUnset,
+    GROUP_ORDER,
     keysInGroup,
+    RENAMED_KEYS,
     type StaffBotConfig
 } from "../src/config/guildConfig.js";
 import { renderValue, setupStatus } from "../src/render/configCards.js";
@@ -18,8 +21,7 @@ function config(overrides: Partial<StaffBotConfig> = {}): StaffBotConfig {
 
 describe("key metadata", () => {
     it("assigns every key to a group", () => {
-        const grouped = (["servers", "roles", "channels", "departments", "targets", "timings", "calendar"] as const)
-            .flatMap((group) => keysInGroup(group));
+        const grouped = GROUP_ORDER.flatMap((group) => keysInGroup(group));
         expect(grouped.sort()).toEqual(Object.keys(CONFIG_KEYS).sort());
     });
 
@@ -40,7 +42,7 @@ describe("key metadata", () => {
 
 describe("unset detection", () => {
     it("treats an empty string and an empty list as unset", () => {
-        expect(isUnset(config(), "availabilityRole")).toBe(true);
+        expect(isUnset(config(), "moderationAvailabilityRole")).toBe(true);
         expect(isUnset(config(), "executiveRoles")).toBe(true);
     });
 
@@ -52,7 +54,7 @@ describe("unset detection", () => {
 
 describe("value rendering", () => {
     it("renders roles and channels as mentions Discord will resolve to names", () => {
-        expect(renderValue("availabilityRole", config({ availabilityRole: "42" }), NAMES)).toBe(
+        expect(renderValue("moderationAvailabilityRole", config({ moderationAvailabilityRole: "42" }), NAMES)).toBe(
             "<@&42>"
         );
         expect(renderValue("leaveChannelId", config({ leaveChannelId: "42" }), NAMES)).toBe(
@@ -61,7 +63,7 @@ describe("value rendering", () => {
     });
 
     it("renders a list of roles as separate mentions", () => {
-        expect(renderValue("leadRoles", config({ leadRoles: ["1", "2"] }), NAMES)).toBe(
+        expect(renderValue("moderationLeadRoles", config({ moderationLeadRoles: ["1", "2"] }), NAMES)).toBe(
             "<@&1> <@&2>"
         );
     });
@@ -118,7 +120,7 @@ describe("setup status", () => {
                 moderationDepartmentRole: "3",
                 executiveRoles: ["4"],
                 staffExecutivePingRole: "9",
-                availabilityRole: "5",
+                moderationAvailabilityRole: "5",
                 trackedChannels: ["6"],
                 leaveChannelId: "7",
                 reportChannelId: "8"
@@ -137,13 +139,13 @@ describe("setup status", () => {
                 moderationDepartmentRole: "3",
                 executiveRoles: ["4"],
                 staffExecutivePingRole: "9",
-                availabilityRole: "5",
+                moderationAvailabilityRole: "5",
                 trackedChannels: ["6"],
                 leaveChannelId: "7",
                 reportChannelId: "8"
             })
         );
-        expect(status.missingRecommended).toContain("leadRoles");
+        expect(status.missingRecommended).toContain("moderationLeadRoles");
         expect(status.missingRecommended).toContain("onLeaveRole");
     });
 });
@@ -344,12 +346,16 @@ describe("the configuration viewer", () => {
         const configViewCard = await viewer();
         const card = configViewCard(DEFAULT_CONFIG, NAMES, "/config set");
 
-        // Servers, Roles, Channels in one container; Targets, Timings, Calendar
-        // in the next. Three headings each means two dividers between them.
-        for (const heading of ["### Servers", "### Targets"]) {
+        // Shared wiring, each department, then Staff of the Week and the
+        // calendar. N headings in a container means N - 1 dividers between them.
+        for (const [heading, count] of [
+            ["### Servers", 2],
+            ["Moderation\\n", 3],
+            ["### Staff of the Week", 2]
+        ] as const) {
             const json = containerSaying(card, heading);
             const headings = json.components.filter((child) => child.type === 10);
-            expect(headings).toHaveLength(3);
+            expect(headings).toHaveLength(count);
 
             // Count only the dividers that sit between two headings, so the one
             // introducing the transfer buttons at the foot of the second
@@ -359,14 +365,14 @@ describe("the configuration viewer", () => {
                     child.type === 14 &&
                     json.components.slice(position + 1).some((later) => later.type === 10)
             );
-            expect(betweenHeadings).toHaveLength(2);
+            expect(betweenHeadings).toHaveLength(count - 1);
         }
     });
 
     it("offers export and import at the foot of the card, after the settings", async () => {
         const configViewCard = await viewer();
         const card = configViewCard(DEFAULT_CONFIG, NAMES, "/config set");
-        const policy = containerSaying(card, "### Targets");
+        const policy = containerSaying(card, "### Calendar");
         const json = JSON.stringify(policy);
 
         expect(json).toContain("config:export:now");
@@ -377,6 +383,31 @@ describe("the configuration viewer", () => {
         const lastHeading = policy.components.map((child) => child.type).lastIndexOf(10);
         const actionRow = policy.components.map((child) => child.type).indexOf(1);
         expect(actionRow).toBeGreaterThan(lastHeading);
+    });
+
+    it("keeps each department's keys in a block of its own, in department order", async () => {
+        const configViewCard = await viewer();
+        const card = configViewCard(DEFAULT_CONFIG, NAMES, "/config set");
+        const blocks = card.components.map((component) => JSON.stringify(component.toJSON()));
+        // By description, which only the listing prints: the status block at the
+        // top names unset keys too.
+        const at = (key: keyof StaffBotConfig) => {
+            const needle = JSON.stringify(`-# ${CONFIG_KEYS[key].description}`).slice(1, -1);
+            return blocks.findIndex((block) => block.includes(needle));
+        };
+
+        const moderation = at("moderationLeadRoles");
+        const community = at("communityLeadRoles");
+        const appeals = at("appealsLeadRoles");
+        expect(moderation).toBeGreaterThan(at("executiveRoles"));
+        expect(community).toBeGreaterThan(moderation);
+        expect(appeals).toBeGreaterThan(community);
+        // Moderation's rings and shifts sit with Moderation, not among the
+        // keys every department reads.
+        expect(at("weeklyTargetMinutes")).toBe(moderation);
+        expect(at("awayAfterMinutes")).toBe(moderation);
+        expect(at("staffRankRoles")).toBe(at("executiveRoles"));
+        expect(at("trialStaffRole")).toBe(at("executiveRoles"));
     });
 
     it("never separates two headings with a bare blank line", async () => {
@@ -404,7 +435,7 @@ describe("staying under Discord's text cap", () => {
         staffGuildId: id(2),
         moderationDepartmentRole: id(3),
         executiveRoles: [id(4), id(5), id(6)],
-        leadRoles: [id(7), id(8)],
+        moderationLeadRoles: [id(7), id(8)],
         staffRankRoles: Array.from({ length: 10 }, (_, n) => id(20 + n)),
         trackedChannels: Array.from({ length: 30 }, (_, n) => id(40 + n)),
         leaveChannelId: id(9),
@@ -438,6 +469,34 @@ describe("staying under Discord's text cap", () => {
             message.components.map((component) => JSON.stringify(component.toJSON()).match(/"content":"(\w)/)?.[1])
         );
         expect(labels).toEqual([["a", "b"], ["c", "d"]]);
+    });
+});
+
+describe("renamed keys", () => {
+    it("carries a value stored under an old name to its new one", () => {
+        const merged = adoptRenamedKeys(config(), {
+            leadRoles: ["1"],
+            availabilityRole: "2",
+            trialModeratorRole: "3",
+            staffOfWeekAllowTrialModerators: true
+        });
+        expect(merged.moderationLeadRoles).toEqual(["1"]);
+        expect(merged.moderationAvailabilityRole).toBe("2");
+        expect(merged.trialStaffRole).toBe("3");
+        expect(merged.staffOfWeekAllowTrialStaff).toBe(true);
+    });
+
+    it("never lets an old name overwrite a value set under the new one", () => {
+        const merged = adoptRenamedKeys(config({ moderationLeadRoles: ["9"] }), {
+            leadRoles: ["1"],
+            moderationLeadRoles: ["9"]
+        });
+        expect(merged.moderationLeadRoles).toEqual(["9"]);
+    });
+
+    it("renames only to keys that exist", () => {
+        for (const newName of Object.values(RENAMED_KEYS)) expect(CONFIG_KEYS).toHaveProperty(newName);
+        for (const oldName of Object.keys(RENAMED_KEYS)) expect(CONFIG_KEYS).not.toHaveProperty(oldName);
     });
 });
 

@@ -118,10 +118,10 @@ Then fill the gaps. The `key` option lists unset essentials first, and the
 `@Moderator` from a list rather than turning on Developer Mode to copy IDs:
 
 ```
-/config set key:moderationDepartmentRole value:@Moderator
-/config set key:availabilityRole         value:@Available
-/config set key:leaveChannelId           value:#leave-requests
-/config set key:reportChannelId          value:#fortnight-reports
+/config set key:moderationDepartmentRole   value:@Moderator
+/config set key:moderationAvailabilityRole value:@Available
+/config set key:leaveChannelId             value:#leave-requests
+/config set key:reportChannelId            value:#fortnight-reports
 ```
 
 List settings take one entry at a time, so you never retype a whole list to
@@ -149,15 +149,22 @@ crosses that gap by fetching from whichever server the key refers to.
 | `moderationDepartmentRole` | Nobody resolves as staff; every command is refused |
 | `executiveRoles` | No one can configure, decide leave, or review assessments |
 | `staffExecutivePingRole` | Leave requests and reviews wait without anybody being pinged. A role in the **staff** server, and it must be mentionable by the bot |
-| `availabilityRole` | Shifts open, but nothing shows who is available |
+| `moderationAvailabilityRole` | Shifts open, but nothing shows who is available |
 | `trackedChannels` | **No activity minutes are ever credited** |
 | `leaveChannelId` | Leave requests have nowhere to post and nobody can approve one |
 | `reportChannelId` | Fortnight report cards have nowhere to post |
-| `leadRoles` | Lead tier is unreachable; only staff and Executive exist |
+| `moderationLeadRoles` | Moderation has no Lead |
 | `onLeaveRole` | Leave activates but the member is not visibly on leave |
-| `staffRankRoles` | Leave removes the department role only, not ranks |
+| `staffRankRoles` | Leave removes the department role only, not ranks. List every department's ranks here, in the community server |
 | `recapChannelId` | Recaps still DM; only the channel copy is missing |
 | `warningChannelId` | Warnings still issue; there is just no durable log of them |
+
+`/config view` lists keys by whose they are: servers and the keys every
+department reads, then Moderation (its roles, channels, targets and shifts),
+Community, Appeals, Staff of the Week and the calendar. Four keys were renamed
+when departments arrived (`leadRoles`, `availabilityRole`, `trialModeratorRole`,
+`staffOfWeekAllowTrialModerators`). A stored value under an old name moves to the
+new one at boot, and an old export still imports.
 
 Everything else has a working default from the spec: targets, thresholds,
 timings, `accountingTimezone`, `weekStartDay` and `fortnightAnchor`. All can be
@@ -189,7 +196,7 @@ everything about warnings is under `/warnings` whoever is asking.
 | `/callmod` | | Anyone in the community server, and only there |
 
 `/callmod` posts a public card in the channel it was run in and pings
-`availabilityRole`. Two in-memory cooldowns hold it back, one per member
+`moderationAvailabilityRole`. Two in-memory cooldowns hold it back, one per member
 (`callModUserCooldownMinutes`, 30) and one for the whole server
 (`callModServerCooldownMinutes`, 5); a refusal is ephemeral. If the available
 role is not mentionable, the bot needs Mention All Roles in that channel or the

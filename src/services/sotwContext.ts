@@ -93,8 +93,8 @@ export async function candidateFor(
         active: staff.active,
         tier,
         barredAsTrial: barredAsTrial({
-            trialRole: config.trialModeratorRole,
-            allowTrial: config.staffOfWeekAllowTrialModerators,
+            trialRole: config.trialStaffRole,
+            allowTrial: config.staffOfWeekAllowTrialStaff,
             wornRoles: member ? [...member.roles.cache.keys()] : [],
             rolesTakenByLeave: leave?.removedRoles ?? []
         }),

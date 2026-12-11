@@ -165,10 +165,10 @@ export async function staffOfWeekRoleFacts(
             config.moderationDepartmentRole,
             config.communityDepartmentRole,
             config.appealsDepartmentRole,
-            config.availabilityRole,
+            config.moderationAvailabilityRole,
             config.onLeaveRole,
             ...config.staffRankRoles,
-            ...config.leadRoles,
+            ...config.moderationLeadRoles,
             ...config.communityLeadRoles,
             ...config.appealsLeadRoles,
             ...config.executiveRoles

@@ -40,8 +40,8 @@ export const callModCommand: PublicCommand = {
             return;
         }
 
-        const ping = config.availabilityRole;
-        if (!ping) log.warn("/callmod ran with availabilityRole unset, so nobody was pinged");
+        const ping = config.moderationAvailabilityRole;
+        if (!ping) log.warn("/callmod ran with moderationAvailabilityRole unset, so nobody was pinged");
 
         try {
             const card = callModCard(ping, cmd("callmod", interaction.guildId));

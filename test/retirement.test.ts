@@ -98,7 +98,7 @@ describe("whether leave explains a missing role", () => {
 });
 
 describe("whether the role settings can be trusted", () => {
-    const roles = { moderationDepartmentRole: "m", leadRoles: ["l"], executiveRoles: ["e"] };
+    const roles = { moderationDepartmentRole: "m", moderationLeadRoles: ["l"], executiveRoles: ["e"] };
 
     it("accepts roles that all exist", () => {
         expect(staffRolesProblem(roles, new Set(["m", "l", "e"]))).toBeNull();
@@ -112,7 +112,7 @@ describe("whether the role settings can be trusted", () => {
 
     it("refuses a deleted role of any kind", () => {
         expect(staffRolesProblem(roles, new Set(["l", "e"]))).toContain("moderationDepartmentRole");
-        expect(staffRolesProblem(roles, new Set(["m", "e"]))).toContain("leadRoles");
+        expect(staffRolesProblem(roles, new Set(["m", "e"]))).toContain("moderationLeadRoles");
         expect(staffRolesProblem(roles, new Set(["m", "l"]))).toContain("executiveRoles");
     });
 });
@@ -246,7 +246,7 @@ describe("departments in the retirement rules", () => {
     });
 
     it("reads a deleted Community role as a fault and an unset one as nothing", () => {
-        const base = { moderationDepartmentRole: "mod", leadRoles: [], executiveRoles: [] };
+        const base = { moderationDepartmentRole: "mod", moderationLeadRoles: [], executiveRoles: [] };
         expect(staffRolesProblem({ ...base, communityDepartmentRole: "" }, new Set(["mod"]))).toBeNull();
         expect(staffRolesProblem({ ...base, communityDepartmentRole: "gone" }, new Set(["mod"]))).toContain(
             "communityDepartmentRole"

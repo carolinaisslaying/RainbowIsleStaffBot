@@ -84,7 +84,7 @@ describe("eligibility", () => {
     });
 });
 
-describe("moderators on trial", () => {
+describe("staff on trial", () => {
     const rule = { trialRole: "trial", allowTrial: false, wornRoles: [], rolesTakenByLeave: [] };
 
     it("bars somebody wearing the role, by default", () => {

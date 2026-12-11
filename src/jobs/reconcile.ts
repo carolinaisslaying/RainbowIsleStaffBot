@@ -21,7 +21,7 @@ export async function reconcileOnBoot(
     now = new Date()
 ): Promise<void> {
     const guild = await client.guilds.fetch(config.publicGuildId);
-    const holders = await membersWithRole(client, config, config.availabilityRole);
+    const holders = await membersWithRole(client, config, config.moderationAvailabilityRole);
     const openShifts = await listOpenShifts();
 
     const staff = await findManyStaff(openShifts.map((shift) => shift.staffId));
@@ -53,7 +53,7 @@ export async function reconcileOnBoot(
     for (const discordId of plan.stripRoleFrom) {
         const member = holders.find((candidate) => candidate.id === discordId);
         if (!member) continue;
-        await removeRole(member, config.availabilityRole, "Reconciliation: no open shift");
+        await removeRole(member, config.moderationAvailabilityRole, "Reconciliation: no open shift");
         log.warn(`Stripped orphaned availability role from ${discordId}`);
     }
 

@@ -232,7 +232,7 @@ export async function beginShift(
 
     const member = await fetchMember(client, config.publicGuildId, staff.discordId);
     if (member) {
-        await addRole(member, config.availabilityRole, "Shift started", staff._id);
+        await addRole(member, config.moderationAvailabilityRole, "Shift started", staff._id);
     }
 
     await audit("shift.start", {
@@ -266,7 +266,7 @@ export async function goAway(
 
     const member = await fetchMember(client, config.publicGuildId, staff.discordId);
     if (member) {
-        await removeRole(member, config.availabilityRole, "Marked away", staff._id);
+        await removeRole(member, config.moderationAvailabilityRole, "Marked away", staff._id);
     }
 
     const why =
@@ -310,7 +310,7 @@ export async function comeBack(
 
     const member = await fetchMember(client, config.publicGuildId, staff.discordId);
     if (member) {
-        await addRole(member, config.availabilityRole, "Back from away", staff._id);
+        await addRole(member, config.moderationAvailabilityRole, "Back from away", staff._id);
     }
 
     await tryDm(client, staff.discordId, {
@@ -343,7 +343,7 @@ export async function finishShift(
 
     const member = await fetchMember(client, config.publicGuildId, staff.discordId);
     if (member) {
-        await removeRole(member, config.availabilityRole, `Shift ended: ${reason}`, staff._id);
+        await removeRole(member, config.moderationAvailabilityRole, `Shift ended: ${reason}`, staff._id);
     }
 
     await audit("shift.end", {

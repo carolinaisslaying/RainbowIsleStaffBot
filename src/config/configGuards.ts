@@ -101,11 +101,11 @@ export function configWarnings(config: StaffBotConfig, now: Date): ConfigWarning
         });
     }
 
-    if (config.staffOfWeekRole && !config.staffOfWeekAllowTrialModerators && !config.trialModeratorRole) {
+    if (config.staffOfWeekRole && !config.staffOfWeekAllowTrialStaff && !config.trialStaffRole) {
         warnings.push({
-            key: "trialModeratorRole",
+            key: "trialStaffRole",
             text:
-                "Moderators on trial are barred from Staff of the Week, but no trial role is set, " +
+                "Staff on trial are barred from Staff of the Week, but no trial role is set, " +
                 "so the bot cannot tell who they are and **any of them can still be picked or drawn**."
         });
     }

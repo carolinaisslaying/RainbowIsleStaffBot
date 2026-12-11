@@ -66,6 +66,15 @@ leaves and must not import from `services/` or `domain/`.
 edited with `/config set`. Everything the spec calls configurable is a key on `StaffBotConfig`
 (`src/config/guildConfig.ts`). Handlers call `loadConfig()` rather than closing over a config.
 
+**`/config view` reads by department.** `KeyGroup` puts each key under whose it is: servers,
+then `team` (every department reads it), then Moderation's own roles and channels, its targets and its
+shifts, then Community, Appeals, Staff of the Week and the calendar. Order inside a group is the order
+of `CONFIG_KEYS`. A key only Moderation reads carries the department in its name. Four were renamed
+for that (`RENAMED_KEYS`): `ensureConfigDocument` moves a stored value to the new name at boot, and
+only where the new name is unset; `adoptRenamedKeys` reads an old name the move has not reached; and
+`readImport` accepts an old export. An old name is never a key in its own right, and a test fails if
+one comes back.
+
 **Configuration says what a setting will do, and never refuses it.** `config/configGuards.ts` holds
 that as pure functions, so `/config set` and `/config view` reach the same answer and a document
 already in a bad state is flagged without anybody setting the key again. Two of them.
@@ -211,7 +220,7 @@ the bug: one person appeared under two different names depending on which card t
 **Three departments, one team.** Moderation, Community and Appeals (`domain/departments.ts`). A
 member is staff if they hold a department role or an Executive role in the public guild.
 `membershipOf` (`domain/permissions.ts`) returns `{tier, departments, leads}` in one call, and
-`tierOf` is its tier. Each department has its own Lead roles: `leadRoles` for Moderation, then
+`tierOf` is its tier. Each department has its own Lead roles: `moderationLeadRoles` for Moderation, then
 `communityLeadRoles` and `appealsLeadRoles`. A Lead counts as in the department they lead, with or
 without its base role, because Moderation Leads have always been assessed. `scopeTier` reads a Lead
 as plain staff outside their own department. `leadReaches` lets a Lead read the record of anybody
@@ -420,7 +429,7 @@ the issuer on a warning, a name that could not be fetched — and before this ea
 the Executive who had just issued a warning included. A send's own `allowedMentions` **replaces** the
 default rather than merging with it, so exactly two may set one, each naming a single role with
 `parse: []`: Executive pings (`services/pings.ts`, `staffExecutivePingRole`) and `/callmod`
-(`availabilityRole`). `test/allowedMentions.test.ts` fails if any other file sets its own, or if the
+(`moderationAvailabilityRole`). `test/allowedMentions.test.ts` fails if any other file sets its own, or if the
 default loosens. A new kind of ping is a decision to add to that list, not a line at the call site.
 
 **`/callmod` is the one command for the community.** Anybody in the public guild may run it, and
@@ -429,7 +438,7 @@ only there. It is a `PublicCommand` (`commands/callmod.ts`, listed in `publicCom
 tier, onboarding, `ensureStaff` — can reach it, and no staff command can leak into the community
 through it. It is registered in the community guild beside the configuration hatch, ungated. It
 posts a public card in the channel (wording as the community team gave it) and pings
-`availabilityRole` in subtext under the footnotes, with `allowedMentions` naming that role alone.
+`moderationAvailabilityRole` in subtext under the footnotes, with `allowedMentions` naming that role alone.
 Two in-memory cooldowns (`CallModLimiter`, `domain/callMod.ts`): the member's own
 (`callModUserCooldownMinutes`) is checked before the server's (`callModServerCooldownMinutes`),
 because telling somebody who called ten minutes ago to wait five sends them back to be refused
@@ -871,8 +880,8 @@ still congratulates the holder, posts the notice and marks the week handed off, 
 `granted: false`, because the receipt is already spent and nothing will retry this week if the run
 stops there.
 
-**Moderators on trial cannot hold it, by default.** `trialModeratorRole` names the role and
-`staffOfWeekAllowTrialModerators` (default off) lets them. `barredAsTrial` (`domain/staffOfWeek.ts`) is the rule
+**Staff on trial cannot hold it, by default.** `trialStaffRole` names the role, one role for every
+department, and `staffOfWeekAllowTrialStaff` (default off) lets them. `barredAsTrial` (`domain/staffOfWeek.ts`) is the rule
 and `onTrial` a hard refusal, so `/sotw set`, the rest-of-week grant, the draw, the leaders list and a pick at the handoff
 all refuse alike. A pick refused at the handoff leaves the week empty, as any hard refusal does. Roles the leave
 took count as worn, or a trial member could qualify by going on leave. Unset bars nobody, and `configWarnings`

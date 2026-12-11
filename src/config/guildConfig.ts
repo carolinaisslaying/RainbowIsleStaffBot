@@ -12,64 +12,64 @@ export interface StaffBotConfig {
     publicGuildId: string;
     staffGuildId: string;
 
-    availabilityRole: string;
-    moderationDepartmentRole: string;
-    onLeaveRole: string;
-    staffRankRoles: string[];
-    leadRoles: string[];
     executiveRoles: string[];
     staffExecutivePingRole: string;
-    staffOfWeekRole: string;
-    trialModeratorRole: string;
-
-    communityDepartmentRole: string;
-    appealsDepartmentRole: string;
-    communityLeadRoles: string[];
-    appealsLeadRoles: string[];
-    appealsGuildId: string;
-    appealsServerStaffRole: string;
-    appealsServerRankRoles: string[];
-    ticketCategoryId: string;
-    communityTicketPrefixes: string[];
-    appealsCategoryIds: string[];
-
-    trackedChannels: string[];
+    staffRankRoles: string[];
+    trialStaffRole: string;
+    onLeaveRole: string;
     leaveChannelId: string;
+    warningChannelId: string;
+    minimumLeaveDays: number;
+
+    moderationDepartmentRole: string;
+    moderationLeadRoles: string[];
+    moderationAvailabilityRole: string;
+    trackedChannels: string[];
     reportChannelId: string;
     recapChannelId: string;
     leaderboardLogChannelId: string;
-    warningChannelId: string;
-    staffOfWeekChannelId: string;
-    staffOfWeekColourPickerUrl: string;
-
-    accountingTimezone: string;
-    weekStartDay: number;
-    fortnightAnchor: string;
 
     weeklyTargetMinutes: number;
-    minimumLeaveDays: number;
     weeklyShiftTargetHours: number;
     weeklyActiveDaysTarget: number;
     amberThresholdPercent: number;
     softRingsEnabled: boolean;
     assessmentDryRun: boolean;
     reviewExecutives: boolean;
-    staffOfWeekAllowTrialModerators: boolean;
-    warningExpiryDays: number;
     reviewReminderDays: number;
-    staffOfWeekReminderOffsetMinutes: number;
+    warningExpiryDays: number;
 
     awayAfterMinutes: number;
     autoEndAfterAwayMinutes: number;
     maxShiftHours: number;
-    heatmapLookbackWeeks: number;
-
     shiftReminderMessages: number;
     shiftReminderWindowMinutes: number;
     shiftReminderCooldownHours: number;
-
+    heatmapLookbackWeeks: number;
     callModUserCooldownMinutes: number;
     callModServerCooldownMinutes: number;
+
+    communityDepartmentRole: string;
+    communityLeadRoles: string[];
+    ticketCategoryId: string;
+    communityTicketPrefixes: string[];
+
+    appealsDepartmentRole: string;
+    appealsLeadRoles: string[];
+    appealsGuildId: string;
+    appealsServerStaffRole: string;
+    appealsServerRankRoles: string[];
+    appealsCategoryIds: string[];
+
+    staffOfWeekRole: string;
+    staffOfWeekChannelId: string;
+    staffOfWeekColourPickerUrl: string;
+    staffOfWeekAllowTrialStaff: boolean;
+    staffOfWeekReminderOffsetMinutes: number;
+
+    accountingTimezone: string;
+    weekStartDay: number;
+    fortnightAnchor: string;
 }
 
 type KeyKind =
@@ -91,11 +91,13 @@ export type KeyImportance = "required" | "recommended" | "optional";
 
 export type KeyGroup =
     | "servers"
-    | "roles"
-    | "channels"
-    | "departments"
+    | "team"
+    | "moderation"
     | "targets"
-    | "timings"
+    | "shifts"
+    | "community"
+    | "appeals"
+    | "staffOfWeek"
     | "calendar";
 
 interface KeySpec {
@@ -127,20 +129,12 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         group: "servers",
         consequence: "Executive commands have nowhere to live"
     },
-    moderationDepartmentRole: {
-        kind: "string",
-        description: "Marks someone as Moderation staff",
-        target: "role",
-        importance: "required",
-        group: "roles",
-        consequence: "Nobody resolves as staff and every command is refused"
-    },
     executiveRoles: {
         kind: "stringArray",
         description: "Decide leave, review assessments, change config",
         target: "role",
         importance: "required",
-        group: "roles",
+        group: "team",
         consequence: "Nobody can configure the bot or decide anything"
     },
     staffExecutivePingRole: {
@@ -148,136 +142,81 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         description: "Pinged in the staff server when something needs an Executive",
         target: "role",
         importance: "required",
-        group: "roles",
+        group: "team",
         consequence: "Leave requests and reviews wait without anybody being pinged"
     },
-    availabilityRole: {
-        kind: "string",
-        description: "Worn while on shift and available",
-        target: "role",
-        importance: "required",
-        group: "roles",
-        consequence: "Shifts open, but nothing shows who is available"
-    },
-    leadRoles: {
+    staffRankRoles: {
         kind: "stringArray",
-        description: "Moderation leads: see team totals and shift history",
+        description: "Rank roles in the community server, from every department. Leave removes the ones a member holds",
         target: "role",
         importance: "recommended",
-        group: "roles",
-        consequence: "Lead tier is unreachable"
+        group: "team",
+        consequence: "Leave removes department roles only, not ranks"
+    },
+    trialStaffRole: {
+        kind: "string",
+        description: "Worn by staff on trial in any department, in the community server",
+        target: "role",
+        importance: "optional",
+        group: "team",
+        consequence: "Nobody counts as on trial, so anybody can be Staff of the Week"
     },
     onLeaveRole: {
         kind: "string",
         description: "Worn while on approved leave",
         target: "role",
         importance: "recommended",
-        group: "roles",
+        group: "team",
         consequence: "Leave activates, but nobody can see who is away"
     },
-    staffRankRoles: {
-        kind: "stringArray",
-        description: "Individual staff roles, removed during leave",
-        target: "role",
-        importance: "recommended",
-        group: "roles",
-        consequence: "Leave strips the department role only, not staff roles"
-    },
-    staffOfWeekRole: {
+    leaveChannelId: {
         kind: "string",
-        description: "The Staff of the Week role, in the community server. Leave unset to turn it off",
-        target: "role",
-        importance: "optional",
-        group: "roles",
-        consequence: "Staff of the Week is off: no reminder, no handoff, no draw"
-    },
-    trialModeratorRole: {
-        kind: "string",
-        description: "Worn by moderators on trial, in the community server",
-        target: "role",
-        importance: "optional",
-        group: "roles",
-        consequence: "Nobody counts as on trial, so anybody can be Staff of the Week"
-    },
-    communityDepartmentRole: {
-        kind: "string",
-        description: "Marks someone as Community staff. Unset turns Community off",
-        target: "role",
-        importance: "optional",
-        group: "departments",
-        consequence: "The bot treats Community staff as members of the public"
-    },
-    appealsDepartmentRole: {
-        kind: "string",
-        description: "Marks someone as Appeals staff. Unset turns Appeals off",
-        target: "role",
-        importance: "optional",
-        group: "departments",
-        consequence: "The bot treats Appeals staff as members of the public"
-    },
-    communityLeadRoles: {
-        kind: "stringArray",
-        description: "Community leads: a Lead over Community and nobody else",
-        target: "role",
-        importance: "optional",
-        group: "departments",
-        consequence: "Community has no Lead"
-    },
-    appealsLeadRoles: {
-        kind: "stringArray",
-        description: "Appeals leads: a Lead over Appeals and nobody else",
-        target: "role",
-        importance: "optional",
-        group: "departments",
-        consequence: "Appeals has no Lead"
-    },
-    appealsGuildId: {
-        kind: "string",
-        description: "The appeals server",
-        target: "guild",
-        importance: "optional",
-        group: "departments",
-        consequence: "Leave never touches roles in the appeals server, and nobody's appeals count"
-    },
-    appealsServerStaffRole: {
-        kind: "string",
-        description: "The base Appeals staff role in the appeals server, removed during leave",
-        target: "role",
-        importance: "optional",
-        group: "departments",
-        consequence: "Leave strips no base role in the appeals server"
-    },
-    appealsServerRankRoles: {
-        kind: "stringArray",
-        description: "Appeals rank roles in the appeals server, removed during leave if held",
-        target: "role",
-        importance: "optional",
-        group: "departments",
-        consequence: "Leave strips no rank roles in the appeals server"
-    },
-    ticketCategoryId: {
-        kind: "string",
-        description: "The category holding Moderation and Community tickets, in the community server",
+        description: "Leave requests awaiting an Executive decision",
         target: "channel",
-        importance: "optional",
-        group: "departments",
-        consequence: "Community tickets are not counted"
+        importance: "required",
+        group: "team",
+        consequence: "Leave requests have nowhere to post and nobody can approve one"
     },
-    communityTicketPrefixes: {
-        kind: "textArray",
-        description: "Channel name prefixes that mark a Community ticket",
+    warningChannelId: {
+        kind: "string",
+        description: "Where every warning's card is kept, of either kind",
+        target: "channel",
+        importance: "recommended",
+        group: "team",
+        consequence: "Warnings still issue; there is just no durable log of them"
+    },
+    minimumLeaveDays: {
+        kind: "number",
+        description: "Shortest leave accepted, and the leave days that exempt a week",
         target: "plain",
         importance: "optional",
-        group: "departments",
-        consequence: "Community tickets are not counted"
+        group: "team",
+        min: 1,
+        max: 7
     },
-    appealsCategoryIds: {
+    moderationDepartmentRole: {
+        kind: "string",
+        description: "Marks someone as Moderation staff",
+        target: "role",
+        importance: "required",
+        group: "moderation",
+        consequence: "Nobody resolves as staff and every command is refused"
+    },
+    moderationLeadRoles: {
         kind: "stringArray",
-        description: "Categories whose channels are appeals, in the appeals server",
-        target: "channel",
-        importance: "optional",
-        group: "departments",
-        consequence: "Appeals are not counted"
+        description: "Moderation leads: a Lead over Moderation and nobody else",
+        target: "role",
+        importance: "recommended",
+        group: "moderation",
+        consequence: "Moderation has no Lead"
+    },
+    moderationAvailabilityRole: {
+        kind: "string",
+        description: "Worn while a moderator is on shift, and pinged by /callmod",
+        target: "role",
+        importance: "required",
+        group: "moderation",
+        consequence: "Shifts open, but nothing shows who is available and /callmod pings nobody"
     },
     trackedChannels: {
         kind: "stringArray",
@@ -285,23 +224,15 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
             "Channels, or whole categories, where participation counts, in the community server",
         target: "channel",
         importance: "required",
-        group: "channels",
+        group: "moderation",
         consequence: "No activity minutes are ever credited"
-    },
-    leaveChannelId: {
-        kind: "string",
-        description: "Leave requests awaiting an Executive decision",
-        target: "channel",
-        importance: "required",
-        group: "channels",
-        consequence: "Leave requests have nowhere to post and nobody can approve one"
     },
     reportChannelId: {
         kind: "string",
         description: "Fortnight report cards and assessment outcomes",
         target: "channel",
         importance: "required",
-        group: "channels",
+        group: "moderation",
         consequence: "Fortnight report cards have nowhere to post"
     },
     recapChannelId: {
@@ -309,7 +240,7 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         description: "The team's week, posted when the week closes",
         target: "channel",
         importance: "optional",
-        group: "channels",
+        group: "moderation",
         consequence: "No team summary is posted; members still get their own by DM"
     },
     leaderboardLogChannelId: {
@@ -318,32 +249,8 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
             "Each closed week's leaderboard, kept as a record. Executive-only: it lists hidden members",
         target: "channel",
         importance: "optional",
-        group: "channels",
+        group: "moderation",
         consequence: "Closed weeks' standings are not kept anywhere"
-    },
-    warningChannelId: {
-        kind: "string",
-        description: "Where every warning's card is kept, of either kind",
-        target: "channel",
-        importance: "recommended",
-        group: "channels",
-        consequence: "Warnings still issue; there is just no durable log of them"
-    },
-    staffOfWeekChannelId: {
-        kind: "string",
-        description: "Where Executives see Staff of the Week updates",
-        target: "channel",
-        importance: "optional",
-        group: "channels",
-        consequence: "Staff of the Week updates are not posted anywhere"
-    },
-    staffOfWeekColourPickerUrl: {
-        kind: "url",
-        description: "The page members choose their Staff of the Week colour on",
-        target: "plain",
-        importance: "optional",
-        group: "channels",
-        consequence: "No picker link; colour codes and hex still work"
     },
     weeklyTargetMinutes: {
         kind: "number",
@@ -353,15 +260,6 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         group: "targets",
         min: 1,
         max: 10080
-    },
-    minimumLeaveDays: {
-        kind: "number",
-        description: "Shortest leave accepted, and the leave days that exempt a week",
-        target: "plain",
-        importance: "optional",
-        group: "targets",
-        min: 1,
-        max: 7
     },
     weeklyShiftTargetHours: {
         kind: "number",
@@ -413,46 +311,30 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         importance: "optional",
         group: "targets"
     },
-    staffOfWeekAllowTrialModerators: {
-        kind: "boolean",
-        description: "Let moderators on trial be picked or drawn for Staff of the Week",
+    reviewReminderDays: {
+        kind: "number",
+        description: "Days before one reminder about an unfinished review",
         target: "plain",
         importance: "optional",
-        group: "targets"
+        group: "targets",
+        min: 1,
+        max: 90
     },
     warningExpiryDays: {
         kind: "number",
         description: "Days an activity warning counts toward the total. Conduct warnings do not expire",
         target: "plain",
         importance: "optional",
-        group: "timings",
+        group: "targets",
         min: 1,
         max: 3650
-    },
-    reviewReminderDays: {
-        kind: "number",
-        description: "Days before one reminder about an unfinished review",
-        target: "plain",
-        importance: "optional",
-        group: "timings",
-        min: 1,
-        max: 90
-    },
-    staffOfWeekReminderOffsetMinutes: {
-        kind: "number",
-        description: "Minutes after the week starts that Executives are reminded to pick Staff of the Week",
-        target: "plain",
-        importance: "optional",
-        group: "timings",
-        min: 0,
-        max: 10079
     },
     awayAfterMinutes: {
         kind: "number",
         description: "Silence duration before marking as Away",
         target: "plain",
         importance: "optional",
-        group: "timings",
+        group: "shifts",
         min: 1,
         max: 240
     },
@@ -461,7 +343,7 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         description: "Away duration before the shift auto-ends",
         target: "plain",
         importance: "optional",
-        group: "timings",
+        group: "shifts",
         min: 1,
         max: 1440
     },
@@ -470,18 +352,9 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         description: "Hard ceiling for a shift length",
         target: "plain",
         importance: "optional",
-        group: "timings",
+        group: "shifts",
         min: 1,
         max: 24
-    },
-    heatmapLookbackWeeks: {
-        kind: "number",
-        description: "Lookback period for coverage heatmap",
-        target: "plain",
-        importance: "optional",
-        group: "timings",
-        min: 1,
-        max: 52
     },
     shiftReminderMessages: {
         kind: "number",
@@ -489,7 +362,7 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
             "Off-shift messages in tracked channels before the bot DMs a reminder to start a shift. 0 turns it off",
         target: "plain",
         importance: "optional",
-        group: "timings",
+        group: "shifts",
         min: 0,
         max: 500
     },
@@ -498,7 +371,7 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         description: "Minutes the bot counts those messages over",
         target: "plain",
         importance: "optional",
-        group: "timings",
+        group: "shifts",
         min: 1,
         max: 240
     },
@@ -507,16 +380,25 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         description: "Hours between two shift reminders to one member, at least",
         target: "plain",
         importance: "optional",
-        group: "timings",
+        group: "shifts",
         min: 1,
         max: 168
+    },
+    heatmapLookbackWeeks: {
+        kind: "number",
+        description: "Lookback period for coverage heatmap",
+        target: "plain",
+        importance: "optional",
+        group: "shifts",
+        min: 1,
+        max: 52
     },
     callModUserCooldownMinutes: {
         kind: "number",
         description: "Minutes before one member can run /callmod again. 0 turns it off",
         target: "plain",
         importance: "optional",
-        group: "timings",
+        group: "shifts",
         min: 0,
         max: 1440
     },
@@ -525,9 +407,129 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         description: "Minutes before anybody in the community server can run /callmod again. 0 turns it off",
         target: "plain",
         importance: "optional",
-        group: "timings",
+        group: "shifts",
         min: 0,
         max: 1440
+    },
+    communityDepartmentRole: {
+        kind: "string",
+        description: "Marks someone as Community staff. Unset turns Community off",
+        target: "role",
+        importance: "optional",
+        group: "community",
+        consequence: "The bot treats Community staff as members of the public"
+    },
+    communityLeadRoles: {
+        kind: "stringArray",
+        description: "Community leads: a Lead over Community and nobody else",
+        target: "role",
+        importance: "optional",
+        group: "community",
+        consequence: "Community has no Lead"
+    },
+    ticketCategoryId: {
+        kind: "string",
+        description: "The category holding Moderation and Community tickets, in the community server",
+        target: "channel",
+        importance: "optional",
+        group: "community",
+        consequence: "Community tickets are not counted"
+    },
+    communityTicketPrefixes: {
+        kind: "textArray",
+        description: "Channel name prefixes that mark a Community ticket",
+        target: "plain",
+        importance: "optional",
+        group: "community",
+        consequence: "Community tickets are not counted"
+    },
+    appealsDepartmentRole: {
+        kind: "string",
+        description: "Marks someone as Appeals staff. Unset turns Appeals off",
+        target: "role",
+        importance: "optional",
+        group: "appeals",
+        consequence: "The bot treats Appeals staff as members of the public"
+    },
+    appealsLeadRoles: {
+        kind: "stringArray",
+        description: "Appeals leads: a Lead over Appeals and nobody else",
+        target: "role",
+        importance: "optional",
+        group: "appeals",
+        consequence: "Appeals has no Lead"
+    },
+    appealsGuildId: {
+        kind: "string",
+        description: "The appeals server",
+        target: "guild",
+        importance: "optional",
+        group: "appeals",
+        consequence: "Leave never touches roles in the appeals server, and nobody's appeals count"
+    },
+    appealsServerStaffRole: {
+        kind: "string",
+        description: "The base Appeals staff role in the appeals server, removed during leave",
+        target: "role",
+        importance: "optional",
+        group: "appeals",
+        consequence: "Leave strips no base role in the appeals server"
+    },
+    appealsServerRankRoles: {
+        kind: "stringArray",
+        description: "Appeals rank roles in the appeals server, removed during leave if held",
+        target: "role",
+        importance: "optional",
+        group: "appeals",
+        consequence: "Leave strips no rank roles in the appeals server"
+    },
+    appealsCategoryIds: {
+        kind: "stringArray",
+        description: "Categories whose channels are appeals, in the appeals server",
+        target: "channel",
+        importance: "optional",
+        group: "appeals",
+        consequence: "Appeals are not counted"
+    },
+    staffOfWeekRole: {
+        kind: "string",
+        description: "The Staff of the Week role, in the community server. Leave unset to turn it off",
+        target: "role",
+        importance: "optional",
+        group: "staffOfWeek",
+        consequence: "Staff of the Week is off: no reminder, no handoff, no draw"
+    },
+    staffOfWeekChannelId: {
+        kind: "string",
+        description: "Where Executives see Staff of the Week updates",
+        target: "channel",
+        importance: "optional",
+        group: "staffOfWeek",
+        consequence: "Staff of the Week updates are not posted anywhere"
+    },
+    staffOfWeekColourPickerUrl: {
+        kind: "url",
+        description: "The page members choose their Staff of the Week colour on",
+        target: "plain",
+        importance: "optional",
+        group: "staffOfWeek",
+        consequence: "No picker link; colour codes and hex still work"
+    },
+    staffOfWeekAllowTrialStaff: {
+        kind: "boolean",
+        description: "Let staff on trial, in any department, be picked or drawn for Staff of the Week",
+        target: "plain",
+        importance: "optional",
+        group: "staffOfWeek"
+    },
+    staffOfWeekReminderOffsetMinutes: {
+        kind: "number",
+        description: "Minutes after the week starts that Executives are reminded to pick Staff of the Week",
+        target: "plain",
+        importance: "optional",
+        group: "staffOfWeek",
+        min: 0,
+        max: 10079
     },
     accountingTimezone: {
         kind: "timezone",
@@ -554,13 +556,18 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
 
 export const GROUP_LABELS: Record<KeyGroup, string> = {
     servers: "Servers",
-    roles: "Roles",
-    channels: "Channels",
-    departments: "Departments",
-    targets: "Targets",
-    timings: "Timings",
+    team: "Every department",
+    moderation: "Moderation",
+    targets: "Moderation targets",
+    shifts: "Moderation shifts",
+    community: "Community",
+    appeals: "Appeals",
+    staffOfWeek: "Staff of the Week",
     calendar: "Calendar"
 };
+
+/** Reading order on /config view: shared wiring, then one block per department. */
+export const GROUP_ORDER: readonly KeyGroup[] = Object.keys(GROUP_LABELS) as KeyGroup[];
 
 export function keysInGroup(group: KeyGroup): (keyof StaffBotConfig)[] {
     return (Object.keys(CONFIG_KEYS) as (keyof StaffBotConfig)[]).filter(
@@ -600,41 +607,22 @@ export function isUnset(config: StaffBotConfig, key: keyof StaffBotConfig): bool
 export const DEFAULT_CONFIG: StaffBotConfig = {
     publicGuildId: "",
     staffGuildId: "",
-    availabilityRole: "",
-    moderationDepartmentRole: "",
-    onLeaveRole: "",
-    staffRankRoles: [],
-    leadRoles: [],
     executiveRoles: [],
     staffExecutivePingRole: "",
-    trackedChannels: [],
+    staffRankRoles: [],
+    trialStaffRole: "",
+    onLeaveRole: "",
     leaveChannelId: "",
+    warningChannelId: "",
+    minimumLeaveDays: 3,
+    moderationDepartmentRole: "",
+    moderationLeadRoles: [],
+    moderationAvailabilityRole: "",
+    trackedChannels: [],
     reportChannelId: "",
     recapChannelId: "",
     leaderboardLogChannelId: "",
-    warningChannelId: "",
-    staffOfWeekRole: "",
-    trialModeratorRole: "",
-    communityDepartmentRole: "",
-    appealsDepartmentRole: "",
-    communityLeadRoles: [],
-    appealsLeadRoles: [],
-    appealsGuildId: "",
-    appealsServerStaffRole: "",
-    appealsServerRankRoles: [],
-    ticketCategoryId: "",
-    communityTicketPrefixes: [],
-    appealsCategoryIds: [],
-    staffOfWeekAllowTrialModerators: false,
-    staffOfWeekChannelId: "",
-    // 5 days 6 hours: Saturday 06:00 when weeks start Monday 00:00.
-    staffOfWeekReminderOffsetMinutes: 7560,
-    staffOfWeekColourPickerUrl: "",
-    accountingTimezone: "UTC",
-    weekStartDay: 1,
-    fortnightAnchor: "2026-09-28T00:00:00Z",
     weeklyTargetMinutes: 120,
-    minimumLeaveDays: 3,
     weeklyShiftTargetHours: 4,
     weeklyActiveDaysTarget: 3,
     amberThresholdPercent: 75,
@@ -643,21 +631,40 @@ export const DEFAULT_CONFIG: StaffBotConfig = {
     // Off: an Executive's rank outranks the requirement in practice, so their
     // rows were only ever dismissed. Their figures are still assessed.
     reviewExecutives: false,
+    reviewReminderDays: 3,
     // Activity warnings only. Conduct warnings (Caution/Misconduct) never
     // expire and have no config key of their own to ship a default for.
     warningExpiryDays: 180,
-    reviewReminderDays: 3,
     awayAfterMinutes: 20,
     autoEndAfterAwayMinutes: 30,
     maxShiftHours: 12,
-    heatmapLookbackWeeks: 8,
     // High at the Executives' request. Members learn to ignore a reminder that
     // fires on a few off-duty replies, and then miss the one that mattered.
     shiftReminderMessages: 20,
     shiftReminderWindowMinutes: 30,
     shiftReminderCooldownHours: 6,
+    heatmapLookbackWeeks: 8,
     callModUserCooldownMinutes: 30,
-    callModServerCooldownMinutes: 5
+    callModServerCooldownMinutes: 5,
+    communityDepartmentRole: "",
+    communityLeadRoles: [],
+    ticketCategoryId: "",
+    communityTicketPrefixes: [],
+    appealsDepartmentRole: "",
+    appealsLeadRoles: [],
+    appealsGuildId: "",
+    appealsServerStaffRole: "",
+    appealsServerRankRoles: [],
+    appealsCategoryIds: [],
+    staffOfWeekRole: "",
+    staffOfWeekChannelId: "",
+    staffOfWeekColourPickerUrl: "",
+    staffOfWeekAllowTrialStaff: false,
+    // 5 days 6 hours: Saturday 06:00 when weeks start Monday 00:00.
+    staffOfWeekReminderOffsetMinutes: 7560,
+    accountingTimezone: "UTC",
+    weekStartDay: 1,
+    fortnightAnchor: "2026-09-28T00:00:00Z"
 };
 
 /**
@@ -678,6 +685,42 @@ export function adoptLegacyReviewChannel(
     if (typeof legacy !== "string" || !legacy) return config;
     if (!config.leaveChannelId) config.leaveChannelId = legacy;
     if (!config.reportChannelId) config.reportChannelId = legacy;
+    return config;
+}
+
+/**
+ * Keys that were renamed, old name to new.
+ *
+ * Moderation's own roles used to carry no department in their names
+ * (`leadRoles`, `availabilityRole`), which read as the whole team's once
+ * Community and Appeals arrived. The trial role is everybody's, not only
+ * moderators'. A deployment configured under the old names keeps its values:
+ * boot renames them in the stored document, `loadConfig` reads an old name
+ * the rename has not reached, and an imported export may use either.
+ */
+export const RENAMED_KEYS: Readonly<Record<string, keyof StaffBotConfig>> = {
+    leadRoles: "moderationLeadRoles",
+    availabilityRole: "moderationAvailabilityRole",
+    trialModeratorRole: "trialStaffRole",
+    staffOfWeekAllowTrialModerators: "staffOfWeekAllowTrialStaff"
+};
+
+/**
+ * Values stored under an old name whose new name holds nothing. The new name
+ * wins whenever both are present, because only `/config set` writes it.
+ */
+export function adoptRenamedKeys(
+    config: StaffBotConfig,
+    stored: Readonly<Record<string, unknown>> | null | undefined
+): StaffBotConfig {
+    if (!stored) return config;
+    for (const [oldName, newName] of Object.entries(RENAMED_KEYS)) {
+        const legacy = stored[oldName];
+        const current = stored[newName];
+        if (legacy === undefined || legacy === null) continue;
+        if (current !== undefined && current !== null) continue;
+        (config as unknown as Record<string, unknown>)[newName] = legacy;
+    }
     return config;
 }
 
@@ -704,6 +747,7 @@ export async function loadConfig(): Promise<StaffBotConfig> {
     if (!merged.staffGuildId) merged.staffGuildId = env.staffGuildId;
 
     adoptLegacyReviewChannel(merged, stored?.reviewChannelId);
+    adoptRenamedKeys(merged, stored);
 
     cache = merged;
     return merged;
@@ -731,6 +775,14 @@ export async function ensureConfigDocument(): Promise<void> {
         },
         { upsert: true }
     );
+    // Only where the new name is absent, so a value already set under it is
+    // never overwritten. The old field then stays, and adoptRenamedKeys ignores it.
+    for (const [oldName, newName] of Object.entries(RENAMED_KEYS)) {
+        await collections.guildConfig().updateOne(
+            { _id: CONFIG_ID, [oldName]: { $exists: true }, [newName]: { $exists: false } },
+            { $rename: { [oldName]: newName } }
+        );
+    }
 }
 
 export interface ParseResult {

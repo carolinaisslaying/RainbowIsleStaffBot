@@ -80,7 +80,7 @@ export function leaveCloseDue(retiredAt: Date | null | undefined, now: Date): bo
 export function staffRolesProblem(
     roles: {
         moderationDepartmentRole: string;
-        leadRoles: string[];
+        moderationLeadRoles: string[];
         executiveRoles: string[];
         communityDepartmentRole?: string;
         appealsDepartmentRole?: string;
@@ -96,7 +96,7 @@ export function staffRolesProblem(
         ["moderationDepartmentRole", [roles.moderationDepartmentRole]],
         ["communityDepartmentRole", roles.communityDepartmentRole ? [roles.communityDepartmentRole] : []],
         ["appealsDepartmentRole", roles.appealsDepartmentRole ? [roles.appealsDepartmentRole] : []],
-        ["leadRoles", roles.leadRoles],
+        ["moderationLeadRoles", roles.moderationLeadRoles],
         ["communityLeadRoles", roles.communityLeadRoles ?? []],
         ["appealsLeadRoles", roles.appealsLeadRoles ?? []],
         ["executiveRoles", roles.executiveRoles]

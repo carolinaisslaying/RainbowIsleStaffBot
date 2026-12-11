@@ -106,7 +106,7 @@ export async function activateLeave(
             await removeRole(member, roleId, "Leave activated", staff._id);
         }
         await addRole(member, config.onLeaveRole, "Leave activated", staff._id);
-        await removeRole(member, config.availabilityRole, "Leave activated", staff._id);
+        await removeRole(member, config.moderationAvailabilityRole, "Leave activated", staff._id);
     }
 
     const open = await getOpenShift(staff._id);

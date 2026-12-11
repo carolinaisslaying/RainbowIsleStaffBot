@@ -21,7 +21,7 @@ const config = {
     moderationDepartmentRole: "mod",
     communityDepartmentRole: "com",
     appealsDepartmentRole: "app",
-    leadRoles: ["modlead"],
+    moderationLeadRoles: ["modlead"],
     communityLeadRoles: ["comlead"],
     appealsLeadRoles: ["applead"],
     executiveRoles: ["exec"]

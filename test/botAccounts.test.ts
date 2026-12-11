@@ -13,7 +13,7 @@ import { botRecordAction } from "../src/domain/botRecords.js";
 const config = {
     ...DEFAULT_CONFIG,
     moderationDepartmentRole: "mod",
-    leadRoles: ["lead"],
+    moderationLeadRoles: ["lead"],
     executiveRoles: ["exec"]
 };
 
