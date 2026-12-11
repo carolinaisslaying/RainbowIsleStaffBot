@@ -59,6 +59,7 @@ export interface StaffBotConfig {
     appealsGuildId: string;
     appealsServerStaffRole: string;
     appealsServerRankRoles: string[];
+    appealsServerOnLeaveRole: string;
     appealsCategoryIds: string[];
 
     staffOfWeekRole: string;
@@ -483,6 +484,16 @@ export const CONFIG_KEYS: Record<keyof StaffBotConfig, KeySpec> = {
         group: "appeals",
         consequence: "Leave strips no rank roles in the appeals server"
     },
+    appealsServerOnLeaveRole: {
+        kind: "string",
+        description:
+            "Given to Appeals staff in the appeals server while on leave, so the appeals bot does not kick them. " +
+            "Needs no permissions; place it above the appeals bot's role",
+        target: "role",
+        importance: "optional",
+        group: "appeals",
+        consequence: "Appeals staff on leave hold no role in the appeals server there"
+    },
     appealsCategoryIds: {
         kind: "stringArray",
         description: "Categories whose channels are appeals, in the appeals server",
@@ -594,6 +605,7 @@ export function isArrayKey(key: keyof StaffBotConfig): boolean {
 export const APPEALS_SERVER_KEYS: ReadonlySet<keyof StaffBotConfig> = new Set([
     "appealsServerStaffRole",
     "appealsServerRankRoles",
+    "appealsServerOnLeaveRole",
     "appealsCategoryIds"
 ] as (keyof StaffBotConfig)[]);
 
@@ -655,6 +667,7 @@ export const DEFAULT_CONFIG: StaffBotConfig = {
     appealsGuildId: "",
     appealsServerStaffRole: "",
     appealsServerRankRoles: [],
+    appealsServerOnLeaveRole: "",
     appealsCategoryIds: [],
     staffOfWeekRole: "",
     staffOfWeekChannelId: "",

@@ -262,8 +262,11 @@ a deleted Community role stops the sweep instead of closing every Community span
 set, or Moderation's for leave that started before the field existed. Appeals staff also hold roles
 in the appeals server (`appealsGuildId`). Leave strips the ranks they hold there
 (`appealsServerRankRoles`), keeps them in `removedAppealsRoles`, and gives them back with
-`appealsServerStaffRole` at the end. If the bot cannot find the member there, the leave still goes
-ahead and the card says what to do by hand (`appealsServerNote`). At boot, `reconcileLeaveRoles`
+`appealsServerStaffRole` at the end. While they are away it gives them `appealsServerOnLeaveRole`, a
+role with no permissions placed above the appeals bot's, because that bot kicks anybody with no
+appeal open and a staffer stripped of their roles looks like one. It goes on before the strip and
+comes off after the restore, so nobody is left with neither for a moment. If the bot cannot find the
+member there, the leave still goes ahead and the card says what to do by hand (`appealsServerNote`). At boot, `reconcileLeaveRoles`
 strips again any role somebody was handed back by hand during leave. Retiring from Appeals never
 touches the appeals server's roles; the owner decided that.
 

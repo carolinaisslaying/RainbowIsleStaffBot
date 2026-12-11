@@ -60,6 +60,7 @@ Appeals server leave:
 |---|---|---|
 | `appealsServerStaffRole` | role (appeals guild) | The base Appeals staff role there. Put back on return whether or not the snapshot names it. |
 | `appealsServerRankRoles` | role list (appeals guild) | Justice, Associate and so on. Stripped only if held. |
+| `appealsServerOnLeaveRole` | role (appeals guild) | No permissions, above the appeals bot's role. Given for the length of leave so that bot does not kick them. On before the strip, off after the restore. |
 
 Participation counts:
 

@@ -95,7 +95,11 @@ export async function assertRoleHierarchy(
  * server's alone.
  */
 export async function assertAppealsRoleHierarchy(client: Client, config: StaffBotConfig): Promise<boolean> {
-    const managed = [config.appealsServerStaffRole, ...config.appealsServerRankRoles].filter(Boolean);
+    const managed = [
+        config.appealsServerStaffRole,
+        ...config.appealsServerRankRoles,
+        config.appealsServerOnLeaveRole
+    ].filter(Boolean);
     if (!config.appealsGuildId || managed.length === 0) return true;
     try {
         const guild = await client.guilds.fetch(config.appealsGuildId);

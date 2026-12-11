@@ -142,6 +142,7 @@ export async function activateLeave(
             for (const roleId of appeals.removed) {
                 await addRole(appeals.member, roleId, "Leave cancelled", staff._id);
             }
+            await removeRole(appeals.member, config.appealsServerOnLeaveRole, "Leave cancelled", staff._id);
         }
         log.warn(`Leave ${leave._id.toHexString()} was cancelled while activating; roles put back`);
         return;
@@ -705,7 +706,13 @@ async function stripAppealsRoles(
 ): Promise<{ removed: string[]; note: string | null; member: GuildMember | null }> {
     const none = { removed: [], note: null, member: null };
     if (!departmentsAtStart.includes("appeals") || !config.appealsGuildId) return none;
-    if (!config.appealsServerStaffRole && config.appealsServerRankRoles.length === 0) return none;
+    if (
+        !config.appealsServerStaffRole &&
+        config.appealsServerRankRoles.length === 0 &&
+        !config.appealsServerOnLeaveRole
+    ) {
+        return none;
+    }
 
     const read = await readMember(client, config.appealsGuildId, staff.discordId);
     if (read.kind === "absent") {
@@ -719,18 +726,26 @@ async function stripAppealsRoles(
         config.appealsServerStaffRole,
         config.appealsServerRankRoles
     );
+    // The on-leave role goes on before anything comes off: the appeals bot
+    // kicks members with no role it recognises, and a moment between the two
+    // with neither is enough for it.
+    const onLeaveGiven = config.appealsServerOnLeaveRole
+        ? await addRole(read.member, config.appealsServerOnLeaveRole, "Leave activated", staff._id)
+        : true;
     const removed: string[] = [];
     const failed: string[] = [];
     for (const roleId of planned) {
         if (await removeRole(read.member, roleId, "Leave activated", staff._id)) removed.push(roleId);
         else failed.push(roleId);
     }
-    const note =
+    const notes = [
         failed.length > 0
             ? `The bot could not take ${failed.length === 1 ? "one role" : `${failed.length} roles`} in the ` +
               "appeals server. Take them by hand."
-            : null;
-    return { removed, note, member: read.member };
+            : null,
+        onLeaveGiven ? null : "The bot could not give them the on-leave role in the appeals server. Give it by hand."
+    ].filter((line): line is string => line !== null);
+    return { removed, note: notes.length > 0 ? notes.join(" ") : null, member: read.member };
 }
 
 /**
@@ -748,7 +763,8 @@ async function restoreAppealsRoles(
     const removed = leave.removedAppealsRoles ?? [];
     const base = departments.includes("appeals") ? [config.appealsServerStaffRole] : [];
     const wanted = rolesToRestore(removed, base);
-    if (wanted.length === 0 || !config.appealsGuildId) return null;
+    const onLeave = departments.includes("appeals") ? config.appealsServerOnLeaveRole : "";
+    if ((wanted.length === 0 && !onLeave) || !config.appealsGuildId) return null;
 
     const read = await readMember(client, config.appealsGuildId, staff.discordId);
     if (read.kind === "absent") {
@@ -763,8 +779,14 @@ async function restoreAppealsRoles(
     for (const roleId of plan.restore) {
         if (!(await addRole(read.member, roleId, "Leave ended", staff._id))) failed += 1;
     }
-    return failed > 0
-        ? `The bot could not give back ${failed === 1 ? "one role" : `${failed} roles`} in the appeals ` +
+    // Off only once their staff roles are back, for the reason it went on first.
+    const onLeaveTaken = onLeave ? await removeRole(read.member, onLeave, "Leave ended", staff._id) : true;
+    const notes = [
+        failed > 0
+            ? `The bot could not give back ${failed === 1 ? "one role" : `${failed} roles`} in the appeals ` +
               "server. Give them back by hand."
-        : null;
+            : null,
+        onLeaveTaken ? null : "The bot could not take the on-leave role off them in the appeals server. Take it by hand."
+    ].filter((line): line is string => line !== null);
+    return notes.length > 0 ? notes.join(" ") : null;
 }

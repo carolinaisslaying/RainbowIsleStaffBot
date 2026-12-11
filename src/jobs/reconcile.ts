@@ -6,7 +6,7 @@ import { departmentRolesOf } from "../domain/departments.js";
 import { listOpenShifts, endShift } from "../domain/shifts.js";
 import { markSeen } from "../services/shiftService.js";
 import { findManyStaff } from "../domain/staff.js";
-import { membersWithRole, readMember, removeRole } from "../discord/roles.js";
+import { addRole, membersWithRole, readMember, removeRole } from "../discord/roles.js";
 import { audit } from "../domain/audit.js";
 import { log } from "../log.js";
 
@@ -137,6 +137,14 @@ async function reconcileLeaveRoles(client: Client, config: StaffBotConfig): Prom
                     leave.removedAppealsRoles ?? [],
                     [config.appealsServerStaffRole]
                 );
+                // Put back an on-leave role taken off by hand, before the strip,
+                // so nobody is left with neither.
+                if (
+                    config.appealsServerOnLeaveRole &&
+                    !appeals.member.roles.cache.has(config.appealsServerOnLeaveRole)
+                ) {
+                    await addRole(appeals.member, config.appealsServerOnLeaveRole, "Reconciliation: on leave", record._id);
+                }
                 for (const roleId of roles) {
                     if (await removeRole(appeals.member, roleId, "Reconciliation: on leave", record._id)) taken += 1;
                 }
