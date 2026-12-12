@@ -12,7 +12,6 @@ export interface CountRowView {
     count: number;
     /** Already worded: "3 tickets", "1 appeal". */
     figure: string;
-    hidden: boolean;
     staffOfWeek: boolean;
 }
 
@@ -38,6 +37,10 @@ const EMPTY: Record<CountedDepartment, string> = {
 };
 
 /**
+ * No padlock here. Hiding yourself hides your minutes from the public
+ * leaderboard, and ticket and appeal counts have no public version, so a lock
+ * beside one would mark a secret that does not exist.
+ *
  * One container per department, in the minutes card's colour, so the log reads
  * as one record in three parts. Kept apart from the minutes rather than as a
  * column beside them: a ticket and a minute measure different things, and one
@@ -64,7 +67,6 @@ export function departmentLogContainer(section: DepartmentLogSection): Container
     }
     const line = (row: CountRowView) =>
         `${row.rank}. **${row.label}**` +
-        (row.hidden ? ` ${EMOJI.hidden}` : "") +
         (row.staffOfWeek ? ` ${EMOJI.staffOfWeek}` : "") +
         ` ${row.figure}`;
     // Blocks of 25 for the same reason the minutes are: a text display holds

@@ -168,7 +168,6 @@ async function countRows(
         named.push({
             name: await staffDisplayName(client, config, member.discordId, `<@${member.discordId}>`),
             count: counts.get(id) ?? 0,
-            hidden: member.leaderboardOptOut,
             staffOfWeek: credited.has(id)
         });
     }
@@ -177,7 +176,6 @@ async function countRows(
         label: row.name,
         count: row.count,
         figure: countLabel(department, row.count),
-        hidden: row.hidden,
         staffOfWeek: row.staffOfWeek
     }));
 }

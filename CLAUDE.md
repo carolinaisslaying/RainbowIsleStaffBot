@@ -851,7 +851,9 @@ never "handled": the bot cannot tell who resolved anything. Unset role, no secti
 stays Moderation's.
 
 **A hidden row carries 🔒 (`EMOJI.hidden`) wherever it is drawn**: a Lead's copy, and the member's
-own row on theirs, `(you)` included, and every hidden row on the leaderboard log. It replaced the word "(hidden)". A padlock rather than an eye,
+own row on theirs, `(you)` included, and every hidden row of the leaderboard log's minutes. Never on
+its Community and Appeals sections: hiding yourself hides your minutes, and those counts have no
+public version, so a padlock there would mark a secret that does not exist. It replaced the word "(hidden)". A padlock rather than an eye,
 because an eye beside a name reads as "visible". A public copy never admits a hidden row, so it
 never shows one.
 

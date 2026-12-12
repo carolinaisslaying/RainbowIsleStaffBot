@@ -7,7 +7,6 @@ const row = (rank: number, label: string, count: number, extra: Partial<CountRow
     label,
     count,
     figure: `${count} ticket${count === 1 ? "" : "s"}`,
-    hidden: false,
     staffOfWeek: false,
     ...extra
 });
@@ -33,14 +32,15 @@ describe("ranking a week's count", () => {
 });
 
 describe("a department's section of the log", () => {
-    it("lists everybody with their count, zeros included, and marks hidden and the holder", () => {
+    it("lists everybody with their count, zeros included, and marks the holder but never a padlock", () => {
         const text = body({
             department: "community",
             counted: true,
-            rows: [row(1, "Ivy", 5, { staffOfWeek: true }), row(2, "Kai", 2, { hidden: true }), row(3, "Mo", 0)]
+            rows: [row(1, "Ivy", 5, { staffOfWeek: true }), row(2, "Kai", 2), row(3, "Mo", 0)]
         });
         expect(text).toContain("1. **Ivy** 🏆 5 tickets");
-        expect(text).toContain("2. **Kai** 🔒 2 tickets");
+        expect(text).toContain("2. **Kai** 2 tickets");
+        expect(text).not.toContain("🔒");
         expect(text).toContain("3. **Mo** 0 tickets");
         expect(text).toContain("sent at least one message in this week");
     });
