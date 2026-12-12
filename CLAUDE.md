@@ -846,8 +846,8 @@ cannot be fetched falls back to a mention, which the client default keeps from p
 a minute measure different things and one table would rank them against each other. Each lists
 everybody in the department now plus anybody who took part that week and has since left it, ranked by
 `rankByCount` (`domain/participation.ts`), ties sharing a rank, zeros last; a week of zeros says so in
-one line. The figure is "took part in", never "handled": one message counts a channel, and the
-section's subtext says so. Unset role, no section; count off, "Not counted." The public leaderboard
+one line. The subtext states what is counted, channels somebody sent at least one message in, and
+never "handled": the bot cannot tell who resolved anything. Unset role, no section; count off, "Not counted." The public leaderboard
 stays Moderation's.
 
 **A hidden row carries 🔒 (`EMOJI.hidden`) wherever it is drawn**: a Lead's copy, and the member's

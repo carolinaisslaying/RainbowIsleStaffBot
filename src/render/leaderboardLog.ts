@@ -28,12 +28,8 @@ export interface DepartmentLogSection {
 }
 
 const MEANING: Record<CountedDepartment, string> = {
-    community:
-        "Community tickets each person took part in. One message in a ticket counts it, so this says " +
-        "who was there, not who resolved it.",
-    appeals:
-        "Appeals each person took part in. One message in an appeal counts it, so this says who was " +
-        "there, not who decided it."
+    community: "Community tickets each person sent at least one message in this week.",
+    appeals: "Appeals each person sent at least one message in this week."
 };
 
 const EMPTY: Record<CountedDepartment, string> = {

@@ -42,7 +42,7 @@ describe("a department's section of the log", () => {
         expect(text).toContain("1. **Ivy** 🏆 5 tickets");
         expect(text).toContain("2. **Kai** 🔒 2 tickets");
         expect(text).toContain("3. **Mo** 0 tickets");
-        expect(text).toContain("took part in");
+        expect(text).toContain("sent at least one message in this week");
     });
 
     it("says a quiet week once instead of listing everybody at zero", () => {
@@ -58,7 +58,6 @@ describe("a department's section of the log", () => {
 
     it("never calls the figure handled or resolved by somebody", () => {
         const text = body({ department: "community", counted: true, rows: [row(1, "Ivy", 1)] });
-        expect(text).not.toMatch(/handled/i);
-        expect(text).toContain("not who resolved it");
+        expect(text).not.toMatch(/handled|resolved/i);
     });
 });
