@@ -3,6 +3,7 @@ import {
     countLabel,
     countingEnabled,
     creditable,
+    creditableByRoles,
     lastWeekSummary,
     participationCutoff,
     participationDepartment,
@@ -144,5 +145,36 @@ describe("pruning", () => {
         const week = new Date("2026-12-07T11:00:00Z");
         expect(PARTICIPATION_KEEP_WEEKS).toBe(12);
         expect(week.getTime() - participationCutoff(week).getTime()).toBe(12 * 7 * 86_400_000);
+    });
+});
+
+describe("emoji prefixes", () => {
+    const emoji = { ...config, communityTicketPrefixes: ["\u{1F3DD}\uFE0F", "\u2754"] };
+    const name = (channelName: string) =>
+        participationDepartment(emoji, { guildId: "public", categoryId: "tickets", channelName });
+
+    it("matches a real ticket name under the configured prefix", () => {
+        expect(name("\u2754\u3022other\u30224184")).toBe("community");
+    });
+
+    it("ignores the invisible variation selector on either side", () => {
+        expect(name("\u{1F3DD}\u3022event\u30220042")).toBe("community");
+        expect(name("\u2754\uFE0F\u3022other\u30224184")).toBe("community");
+    });
+
+    it("never treats a prefix that is only a selector as matching everything", () => {
+        const blank = { ...config, communityTicketPrefixes: ["\uFE0F"] };
+        expect(participationDepartment(blank, { guildId: "public", categoryId: "tickets", channelName: "report-1" })).toBeNull();
+    });
+});
+
+describe("credit by roles", () => {
+    it("credits somebody whose roles put them in the department, whatever the record says", () => {
+        expect(creditableByRoles({ tier: "staff", departments: new Set(["moderation", "community"]) }, "community")).toBe(true);
+    });
+
+    it("credits nobody outside the department or off the team", () => {
+        expect(creditableByRoles({ tier: "staff", departments: new Set(["moderation"]) }, "community")).toBe(false);
+        expect(creditableByRoles({ tier: "none", departments: new Set(["community"]) }, "community")).toBe(false);
     });
 });

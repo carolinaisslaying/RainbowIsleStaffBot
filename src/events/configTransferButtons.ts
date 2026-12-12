@@ -5,6 +5,7 @@ import {
     isKey,
     loadConfig,
     parseConfigValue,
+    MEMBERSHIP_KEYS,
     setConfigValue,
     type StaffBotConfig
 } from "../config/guildConfig.js";
@@ -23,6 +24,7 @@ import { errorCard, noticeCard } from "../render/cards.js";
 import { respond, sendOptions } from "../discord/respond.js";
 import { COLOUR } from "../render/theme.js";
 import { FIELD_CONFIG_JSON, configImportModal } from "../render/modals.js";
+import { resyncTeamSoon } from "../services/retirementService.js";
 import { log } from "../log.js";
 
 /**
@@ -198,6 +200,7 @@ export async function handleConfigButton(
         const previous = cachedConfig()[key];
         await interaction.deferUpdate();
         await setConfigValue(key, parsed.value);
+        if (MEMBERSHIP_KEYS.has(key)) resyncTeamSoon(interaction.client);
         const fresh = await loadConfig();
 
         await audit("config.set", {
@@ -271,6 +274,7 @@ export async function handleConfigButton(
     for (const change of entry.changes) {
         try {
             await setConfigValue(change.key, change.to);
+            if (MEMBERSHIP_KEYS.has(change.key)) resyncTeamSoon(interaction.client);
             await audit("config.set", {
                 actorId: interaction.user.id,
                 detail: { key: change.key, previous: change.from, value: change.to, via: "import" }

@@ -39,6 +39,17 @@ export function countingEnabled(config: CountConfig, department: CountedDepartme
 }
 
 /**
+ * A channel name or prefix as compared. Emoji may or may not carry the
+ * invisible variation selector (U+FE0F): `🏝️` typed into `/config` and `🏝`
+ * in a channel name look identical and differ by that one code point, so a
+ * prefix would never match. Both sides drop it, and are normalised and
+ * lowercased the same way.
+ */
+export function comparableName(value: string): string {
+    return value.normalize("NFC").replace(/[\uFE0E\uFE0F]/gu, "").toLowerCase();
+}
+
+/**
  * Which department's count a channel feeds, or null.
  *
  * A thread is judged as its parent: the caller passes the parent's name and
@@ -55,8 +66,11 @@ export function participationDepartment(
     if (where.guildId === config.publicGuildId) {
         if (!countingEnabled(config, "community")) return null;
         if (where.categoryId !== config.ticketCategoryId) return null;
-        const name = where.channelName.toLowerCase();
-        return config.communityTicketPrefixes.some((prefix) => prefix && name.startsWith(prefix.toLowerCase()))
+        const name = comparableName(where.channelName);
+        return config.communityTicketPrefixes.some((prefix) => {
+            const wanted = comparableName(prefix);
+            return wanted !== "" && name.startsWith(wanted);
+        })
             ? "community"
             : null;
     }
@@ -73,6 +87,19 @@ export function participationDepartment(
  * answering in a Community ticket is not credited unless they are in Community
  * too. Read off the stored record, so a message costs no Discord request.
  */
+/**
+ * The same rule read off somebody's roles as they are now. Preferred whenever
+ * the roles are to hand: the record only learns a department from a member
+ * event or the sweep, so somebody whose department role was configured after
+ * they already held it would otherwise wait for one of those to be counted.
+ */
+export function creditableByRoles(
+    membership: { tier: string; departments: ReadonlySet<Department> },
+    department: CountedDepartment
+): boolean {
+    return membership.tier !== "none" && membership.departments.has(department);
+}
+
 export function creditable(
     staff: { active: boolean; departments?: DepartmentSpan[] | null },
     department: CountedDepartment

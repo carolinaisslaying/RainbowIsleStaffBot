@@ -12,7 +12,7 @@ import { maybeRingClosure } from "../services/notifications.js";
 import { noteOffShiftMessage } from "../services/shiftReminderService.js";
 import { log } from "../log.js";
 import { participationDepartment } from "../domain/participation.js";
-import { creditParticipation } from "../services/participationService.js";
+import { creditParticipationFrom } from "../services/participationService.js";
 
 /**
  * The bot never reads message text. Without the MessageContent intent this
@@ -59,12 +59,21 @@ export function registerMessageHandler(client: Client): void {
                 channelName
             });
 
-            if (inAppeals) {
-                if (!participation) return;
-                const member = await findStaffByDiscordId(message.author.id);
-                if (member) await creditParticipation(config, member, participation, channelId, message.createdAt);
-                return;
+            // A Community ticket or an appeal, credited by the author's roles
+            // in the community server. A moderator who is not also in
+            // Community is not credited.
+            if (participation) {
+                await creditParticipationFrom(
+                    client,
+                    config,
+                    message.author.id,
+                    inAppeals ? null : message.member,
+                    participation,
+                    channelId,
+                    message.createdAt
+                );
             }
+            if (inAppeals) return;
 
             const tracked = isTracked(config.trackedChannels, { channelId, categoryId });
 
@@ -74,12 +83,6 @@ export function registerMessageHandler(client: Client): void {
 
             const staff = await findStaffByDiscordId(message.author.id);
             if (!staff) return;
-
-            // A Community ticket, from somebody in Community. A moderator who
-            // is not also in Community is not credited.
-            if (participation) {
-                await creditParticipation(config, staff, participation, channelId, message.createdAt);
-            }
 
             // Any message in any public channel counts as presence for the
             // inactivity sweep, whether or not the channel is tracked.

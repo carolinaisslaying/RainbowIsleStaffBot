@@ -609,6 +609,22 @@ export const APPEALS_SERVER_KEYS: ReadonlySet<keyof StaffBotConfig> = new Set([
     "appealsCategoryIds"
 ] as (keyof StaffBotConfig)[]);
 
+/**
+ * Keys that decide who is on the team and in which department. Changing one
+ * re-reads every record against Discord, because nothing else would: a member
+ * event fires only when somebody's roles move, and somebody who already held
+ * a newly configured department role never moves.
+ */
+export const MEMBERSHIP_KEYS: ReadonlySet<keyof StaffBotConfig> = new Set([
+    "executiveRoles",
+    "moderationDepartmentRole",
+    "moderationLeadRoles",
+    "communityDepartmentRole",
+    "communityLeadRoles",
+    "appealsDepartmentRole",
+    "appealsLeadRoles"
+] as (keyof StaffBotConfig)[]);
+
 /** True when the key still holds nothing usable. */
 export function isUnset(config: StaffBotConfig, key: keyof StaffBotConfig): boolean {
     const value = config[key];

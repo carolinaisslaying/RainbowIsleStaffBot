@@ -8,6 +8,7 @@ import {
     isUnset,
     GROUP_ORDER,
     keysInGroup,
+    MEMBERSHIP_KEYS,
     RENAMED_KEYS,
     type StaffBotConfig
 } from "../src/config/guildConfig.js";
@@ -469,6 +470,15 @@ describe("staying under Discord's text cap", () => {
             message.components.map((component) => JSON.stringify(component.toJSON()).match(/"content":"(\w)/)?.[1])
         );
         expect(labels).toEqual([["a", "b"], ["c", "d"]]);
+    });
+});
+
+describe("keys that decide who is on the team", () => {
+    it("names only keys that exist, and every department and Lead role", () => {
+        for (const key of MEMBERSHIP_KEYS) expect(CONFIG_KEYS).toHaveProperty(key);
+        for (const key of Object.keys(CONFIG_KEYS) as (keyof StaffBotConfig)[]) {
+            if (/DepartmentRole$|LeadRoles$|^executiveRoles$/.test(key)) expect(MEMBERSHIP_KEYS.has(key)).toBe(true);
+        }
     });
 });
 

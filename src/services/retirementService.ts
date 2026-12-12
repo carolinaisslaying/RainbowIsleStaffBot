@@ -1,6 +1,6 @@
 import type { Client, Guild, GuildMember } from "discord.js";
 import { readMember } from "../discord/roles.js";
-import type { StaffBotConfig } from "../config/guildConfig.js";
+import { loadConfig, type StaffBotConfig } from "../config/guildConfig.js";
 import type { StaffDoc } from "../db/types.js";
 import { pendingOrApprovedLeaveFor } from "../domain/leave.js";
 import { isBootstrapAdmin, membershipOf, wearsOnLeaveRole } from "../domain/permissions.js";
@@ -218,6 +218,34 @@ export async function applyLiveReading(
         );
     }
     await apply(client, config, staff, decision, now);
+}
+
+let resyncTimer: NodeJS.Timeout | null = null;
+
+/** How long a burst of configuration changes is left to settle before one re-read. */
+export const RESYNC_DELAY_MS = 10_000;
+
+/**
+ * Re-read every record shortly after a key in `MEMBERSHIP_KEYS` changes. An
+ * import or a run of `/config add` writes several in a row, so the timer
+ * restarts on each and the sweep runs once. It is the same sweep boot and the
+ * week close run, with every guard it has: a role that is unset or deleted, or
+ * more than a quarter of a department leaving at once, stops it and shows on
+ * `/dev status`.
+ */
+export function resyncTeamSoon(client: Client): void {
+    if (resyncTimer) clearTimeout(resyncTimer);
+    resyncTimer = setTimeout(() => {
+        resyncTimer = null;
+        void (async () => {
+            try {
+                await runRetirementSweep(client, await loadConfig());
+            } catch (error) {
+                log.error("Re-reading the team after a configuration change failed", error);
+            }
+        })();
+    }, RESYNC_DELAY_MS);
+    resyncTimer.unref?.();
 }
 
 /**

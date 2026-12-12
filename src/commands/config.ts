@@ -9,6 +9,7 @@ import {
     isKey,
     loadConfig,
     parseConfigValue,
+    MEMBERSHIP_KEYS,
     setConfigValue,
     type StaffBotConfig
 } from "../config/guildConfig.js";
@@ -19,6 +20,7 @@ import {
     rewritesHistory,
     staffOfWeekRoleOrder
 } from "../config/configGuards.js";
+import { resyncTeamSoon } from "../services/retirementService.js";
 import { staffOfWeekRoleFacts } from "../services/sotwRole.js";
 import { collections } from "../db/client.js";
 import { errorCard, noticeCard } from "../render/cards.js";
@@ -489,6 +491,7 @@ export async function applyChange(
 ): Promise<void> {
     await defer(interaction, true);
     await setConfigValue(key, value);
+    if (MEMBERSHIP_KEYS.has(key)) resyncTeamSoon(client);
     const fresh = await loadConfig();
     const guildNames = await resolveGuildNames(client, fresh);
 
