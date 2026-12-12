@@ -152,3 +152,21 @@ export function lastWeekSummary(input: {
         input.moderationMinutes !== null ? "They do not need to meet the minimum to be picked. " : "";
     return `-# ${figures}${minimum}The bot tells them when the week starts.`;
 }
+
+/**
+ * A closed week's count for one department, ranked for the leaderboard log.
+ * Highest first, names breaking ties for order only: two people on the same
+ * count share a rank and the next one skips, as the minutes standings do, so
+ * an order nobody earned is never read as a placing. Zeros are kept, last: the
+ * log is an Executive record, and who took part in nothing is part of it.
+ */
+export function rankByCount<T extends { name: string; count: number }>(
+    entries: readonly T[]
+): (T & { rank: number })[] {
+    const sorted = [...entries].sort((left, right) => right.count - left.count || left.name.localeCompare(right.name));
+    let rank = 0;
+    return sorted.map((entry, index) => {
+        if (index === 0 || entry.count !== sorted[index - 1]!.count) rank = index + 1;
+        return { ...entry, rank };
+    });
+}

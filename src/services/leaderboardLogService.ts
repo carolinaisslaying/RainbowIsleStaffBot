@@ -1,5 +1,16 @@
-import { inDepartment } from "../domain/departments.js";
+import { departmentEnabled, inDepartment, openDepartmentFilter } from "../domain/departments.js";
+import {
+    COUNTED_DEPARTMENTS,
+    countingEnabled,
+    countLabel,
+    rankByCount,
+    type CountedDepartment
+} from "../domain/participation.js";
+import { participationCounts } from "./participationService.js";
+import { departmentLogContainer, type DepartmentLogSection } from "../render/leaderboardLog.js";
 import type { Client, SendableChannels } from "discord.js";
+import { ObjectId } from "mongodb";
+import { DEPARTMENT_EMOJI } from "../render/emoji.js";
 import { collections } from "../db/client.js";
 import type { StaffBotConfig } from "../config/guildConfig.js";
 import type { StaffDoc, WeeklyStatsDoc } from "../db/types.js";
@@ -88,9 +99,11 @@ export async function buildLeaderboardLog(
         });
     }
 
-    return leaderboardCard({
+    const sections = await departmentSections(client, config, week, credited);
+    const card = leaderboardCard({
         title: "Weekly leaderboard",
         windowLabel: `Week of ${labelWindow(week.start, week.end, config.accountingTimezone)}`,
+        heading: sections.length > 0 ? `${DEPARTMENT_EMOJI.moderation} Moderation` : undefined,
         rows: views,
         viewerRow: null,
         page: 1,
@@ -105,6 +118,68 @@ export async function buildLeaderboardLog(
             executiveRecord: true
         }).note
     });
+    return { ...card, components: [...card.components, ...sections.map(departmentLogContainer)] };
+}
+
+/**
+ * Community and Appeals for the same closed week, one section each, under the
+ * minutes. Everybody in the department now, plus anybody who took part that
+ * week and has since left it, so the record keeps who did the work. A
+ * department whose role is unset draws nothing; one whose count is off says so.
+ */
+async function departmentSections(
+    client: Client,
+    config: StaffBotConfig,
+    week: WeekWindow,
+    credited: ReadonlySet<string>
+): Promise<DepartmentLogSection[]> {
+    const sections: DepartmentLogSection[] = [];
+    for (const department of COUNTED_DEPARTMENTS) {
+        if (!departmentEnabled(config, department)) continue;
+        if (!countingEnabled(config, department)) {
+            sections.push({ department, counted: false, rows: [] });
+            continue;
+        }
+        sections.push({ department, counted: true, rows: await countRows(client, config, week, department, credited) });
+    }
+    return sections;
+}
+
+async function countRows(
+    client: Client,
+    config: StaffBotConfig,
+    week: WeekWindow,
+    department: CountedDepartment,
+    credited: ReadonlySet<string>
+) {
+    const counts = await participationCounts(week.start, department);
+    const members = await collections
+        .staff()
+        .find({
+            $or: [
+                { active: true, ...openDepartmentFilter(department) },
+                { _id: { $in: [...counts.keys()].map((id) => new ObjectId(id)) } }
+            ]
+        })
+        .toArray();
+    const named = [];
+    for (const member of members) {
+        const id = member._id.toHexString();
+        named.push({
+            name: await staffDisplayName(client, config, member.discordId, `<@${member.discordId}>`),
+            count: counts.get(id) ?? 0,
+            hidden: member.leaderboardOptOut,
+            staffOfWeek: credited.has(id)
+        });
+    }
+    return rankByCount(named).map((row) => ({
+        rank: row.rank,
+        label: row.name,
+        count: row.count,
+        figure: countLabel(department, row.count),
+        hidden: row.hidden,
+        staffOfWeek: row.staffOfWeek
+    }));
 }
 
 /**

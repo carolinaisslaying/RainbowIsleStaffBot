@@ -841,6 +841,15 @@ beside the old copy, which the bot has no record of. Every row is on one card wi
 25 to stay under the 4000 character limit, and a single page draws no paging row. A name that
 cannot be fetched falls back to a mention, which the client default keeps from pinging.
 
+**The log carries Community and Appeals beneath the minutes.** One container per department
+(`departmentLogContainer`, `render/leaderboardLog.ts`), never a column beside the minutes: a ticket and
+a minute measure different things and one table would rank them against each other. Each lists
+everybody in the department now plus anybody who took part that week and has since left it, ranked by
+`rankByCount` (`domain/participation.ts`), ties sharing a rank, zeros last; a week of zeros says so in
+one line. The figure is "took part in", never "handled": one message counts a channel, and the
+section's subtext says so. Unset role, no section; count off, "Not counted." The public leaderboard
+stays Moderation's.
+
 **A hidden row carries 🔒 (`EMOJI.hidden`) wherever it is drawn**: a Lead's copy, and the member's
 own row on theirs, `(you)` included, and every hidden row on the leaderboard log. It replaced the word "(hidden)". A padlock rather than an eye,
 because an eye beside a name reads as "visible". A public copy never admits a hidden row, so it

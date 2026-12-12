@@ -327,6 +327,8 @@ export interface LeaderboardCardOptions {
     totalMinutes: number;
     participants: number;
     footnote?: string;
+    /** A heading over the rows, for the log, where Community and Appeals follow. */
+    heading?: string;
     /** The viewer's own rings, shown beside their pinned row. */
     viewerRings?: { png: Buffer; alt: string };
 }
@@ -352,6 +354,7 @@ export function leaderboardCard(options: LeaderboardCardOptions): RenderedMessag
         .addTextDisplayComponents(
             text(
                 `## ${options.title}\n${options.windowLabel}\n` +
+                    (options.heading ? `### ${options.heading}\n` : "") +
                     `-# ${options.participants} tracked, ` +
                     `${formatMinutes(options.totalMinutes)} between them`
             )
