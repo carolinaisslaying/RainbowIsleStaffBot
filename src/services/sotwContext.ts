@@ -180,6 +180,9 @@ export async function departmentStandings(
     for (const department of DEPARTMENTS) {
         if (!departmentEnabled(config, department)) continue;
         const members = eligible.filter((entry) => inDepartment(entry.staff, department));
+        const barred = roster.filter(
+            (entry) => !entry.eligibility.eligible && inDepartment(entry.staff, department)
+        );
         const also = (staff: StaffDoc) =>
             [...openDepartments(staff)]
                 .filter((other) => other !== department)
@@ -197,7 +200,11 @@ export async function departmentStandings(
                     also: also(entry.staff)
                 });
             }
-            sections.push({ department, counted: true, rows });
+            let barredCounted = 0;
+            for (const entry of barred) {
+                if ((await countMinutesBetween(entry.staff._id, since, now)) > 0) barredCounted += 1;
+            }
+            sections.push({ department, counted: true, rows, barredCounted });
             continue;
         }
 
@@ -218,7 +225,8 @@ export async function departmentStandings(
                     pendingLeave: entry.eligibility.pendingLeave,
                     also: also(entry.staff)
                 };
-            })
+            }),
+            barredCounted: barred.filter((entry) => (counts.get(entry.staff._id.toHexString()) ?? 0) > 0).length
         });
     }
     return sections;

@@ -45,6 +45,12 @@ export interface DepartmentStanding {
     department: Department;
     counted: boolean;
     rows: StandingRow[];
+    /**
+     * How many people have something counted but cannot be picked. The rows
+     * hold only the eligible, so without this a week where everybody counted
+     * is barred reads as a week where nobody did.
+     */
+    barredCounted?: number;
 }
 
 const standingLine = (row: StandingRow, index: number, tagged: boolean) =>
@@ -74,9 +80,13 @@ export function standingsText(
         const shown =
             options.cap === undefined ? sorted : sorted.filter((row) => row.value > 0).slice(0, options.cap);
         if (shown.length === 0) {
-            blocks.push(
-                `${heading}\n${options.cap === undefined ? "_Nobody can be picked._" : "_Nobody has anything counted yet._"}`
-            );
+            const empty =
+                options.cap === undefined
+                    ? "_Nobody can be picked._"
+                    : (section.barredCounted ?? 0) > 0
+                      ? "_Nobody is eligible._"
+                      : "_Nobody has anything counted yet._";
+            blocks.push(`${heading}\n${empty}`);
             continue;
         }
         const lines = shown.map((row, index) => standingLine(row, index, options.tagged ?? false));

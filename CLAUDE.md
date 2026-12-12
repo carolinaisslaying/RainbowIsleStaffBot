@@ -287,7 +287,9 @@ of drawing everybody at zero. The weekly close deletes rows older than twelve we
 moderators as an argument instead of trusting that only they can reach `weeklyTargetMinutes`, so
 Community and Appeals members win only when an Executive picks them. The reminder lists the top
 three of each department under its emoji (`DEPARTMENT_EMOJI`, `render/emoji.ts`), by minutes for
-Moderation and by tickets or appeals for the others. `/sotw view` lists everybody who can be picked
+Moderation and by tickets or appeals for the others. It lists only people who can be picked, so a department whose
+only counted members are barred says "Nobody is eligible." rather than "Nobody has anything counted
+yet.", which once sent an Executive hunting for a ticket the bot had counted. `/sotw view` lists everybody who can be picked
 under each department, nothing-counted last, tagged with their other departments. The `/sotw set`
 confirmation shows what a pick took part in instead of minutes (`lastWeekSummary`). A department
 whose role is unset gets no heading. The holder's DM, the handoff notice and the team recap name no

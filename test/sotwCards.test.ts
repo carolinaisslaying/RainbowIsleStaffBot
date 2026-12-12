@@ -88,6 +88,15 @@ describe("the department standings", () => {
         expect(body).not.toContain("Kai");
     });
 
+    it("says nobody is eligible when the only people counted cannot be picked", () => {
+        const body = standingsText(
+            [{ department: "community", counted: true, rows: [row("Kai", 0)], barredCounted: 1 }],
+            { cap: 3 }
+        );
+        expect(body).toContain("_Nobody is eligible._");
+        expect(body).not.toContain("Nobody has anything counted");
+    });
+
     it("lists everybody on the view, zeros last, tagged with their other department", () => {
         const body = standingsText(
             [{ department: "community", counted: true, rows: [row("Kai", 0), row("Ivy", 7, ["Moderation"])] }],
