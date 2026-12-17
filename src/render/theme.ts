@@ -12,10 +12,9 @@
 /**
  * Each department's own colour, taken from its shield emoji: Moderation red,
  * Community yellow, Appeals green. Kept out of COLOUR on purpose. Those are
- * states and each carries a mark; these say whose figures a section holds,
- * and appear only on the leaderboard log's Community and Appeals sections,
- * where green means Appeals and not approved. Moderation's minutes keep the
- * standings gold, because red on a ranking reads as everybody below target.
+ * states and each carries a mark; these say whose figures a card holds, and
+ * appear only on the leaderboard log's department cards, where red means
+ * Moderation and not declined, and green means Appeals and not approved.
  */
 export const DEPARTMENT_COLOUR = {
     moderation: 0xf23f3f,

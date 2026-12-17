@@ -7,10 +7,9 @@ import {
     type CountedDepartment
 } from "../domain/participation.js";
 import { participationCounts } from "./participationService.js";
-import { departmentLogContainer, type DepartmentLogSection } from "../render/leaderboardLog.js";
+import { leaderboardLogMessage, type DepartmentLogSection } from "../render/leaderboardLog.js";
 import type { Client, SendableChannels } from "discord.js";
 import { ObjectId } from "mongodb";
-import { DEPARTMENT_EMOJI } from "../render/emoji.js";
 import { collections } from "../db/client.js";
 import type { StaffBotConfig } from "../config/guildConfig.js";
 import type { StaffDoc, WeeklyStatsDoc } from "../db/types.js";
@@ -100,25 +99,38 @@ export async function buildLeaderboardLog(
     }
 
     const sections = await departmentSections(client, config, week, credited);
-    const card = leaderboardCard({
-        title: "Weekly leaderboard",
-        windowLabel: `Week of ${labelWindow(week.start, week.end, config.accountingTimezone)}`,
-        heading: sections.length > 0 ? `${DEPARTMENT_EMOJI.moderation} Moderation` : undefined,
+    const title = "Weekly leaderboard";
+    const windowLabel = `Week of ${labelWindow(week.start, week.end, config.accountingTimezone)}`;
+    const totalMinutes = rows.reduce((sum, row) => sum + row.minutes, 0);
+    const footnote = leaderboardVisibility({
+        privileged: true,
+        viewerHidden: false,
+        hiddenCount,
+        executiveRecord: true
+    }).note;
+
+    // With Community and Appeals counted, the log is a card per department in
+    // one shape. Without them it stays the single card it always was.
+    if (sections.length > 0) {
+        return leaderboardLogMessage({
+            title,
+            windowLabel,
+            moderation: { rows: views, totalMinutes, footnote },
+            departments: sections
+        });
+    }
+    return leaderboardCard({
+        title,
+        windowLabel,
         rows: views,
         viewerRow: null,
         page: 1,
         pageCount: 1,
         scope: "log",
-        totalMinutes: rows.reduce((sum, row) => sum + row.minutes, 0),
+        totalMinutes,
         participants: rows.length,
-        footnote: leaderboardVisibility({
-            privileged: true,
-            viewerHidden: false,
-            hiddenCount,
-            executiveRecord: true
-        }).note
+        footnote
     });
-    return { ...card, components: [...card.components, ...sections.map(departmentLogContainer)] };
 }
 
 /**

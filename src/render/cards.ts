@@ -327,10 +327,23 @@ export interface LeaderboardCardOptions {
     totalMinutes: number;
     participants: number;
     footnote?: string;
-    /** A heading over the rows, for the log, where Community and Appeals follow. */
-    heading?: string;
     /** The viewer's own rings, shown beside their pinned row. */
     viewerRings?: { png: Buffer; alt: string };
+}
+
+/**
+ * One standings line. One line per row, and nothing but rows between them:
+ * Discord ends an ordered list at the first line that does not open with a
+ * number, so a wrapped second line would split the list and restart the
+ * numbering. Shared with the leaderboard log so its minutes read the same.
+ */
+export function leaderboardRowLine(row: LeaderboardRowView): string {
+    const trailing = row.onLeave
+        ? "on leave"
+        : `${row.activityMinutes} min, ${percent(row.activityMinutes, row.target)}%`;
+    const marker = (row.hidden ? ` ${EMOJI.hidden}` : "") + (row.staffOfWeek ? ` ${EMOJI.staffOfWeek}` : "");
+    const suffix = row.isViewer ? " (you)" : "";
+    return `${row.rank}. **${row.label}**${marker}${suffix} ${trailing}`;
 }
 
 export function leaderboardCard(options: LeaderboardCardOptions): RenderedMessage {
@@ -339,22 +352,13 @@ export function leaderboardCard(options: LeaderboardCardOptions): RenderedMessag
     // One line per row, and nothing but rows between them. Discord ends an
     // ordered list at the first line that does not open with a number, so a
     // wrapped second line would split the list and restart the numbering.
-    const renderRow = (row: LeaderboardRowView) => {
-        const trailing = row.onLeave
-            ? "on leave"
-            : `${row.activityMinutes} min, ${percent(row.activityMinutes, row.target)}%`;
-        const marker =
-            (row.hidden ? ` ${EMOJI.hidden}` : "") + (row.staffOfWeek ? ` ${EMOJI.staffOfWeek}` : "");
-        const suffix = row.isViewer ? " (you)" : "";
-        return `${row.rank}. **${row.label}**${marker}${suffix} ${trailing}`;
-    };
+    const renderRow = leaderboardRowLine;
 
     const container = new ContainerBuilder()
         .setAccentColor(COLOUR.standings)
         .addTextDisplayComponents(
             text(
                 `## ${options.title}\n${options.windowLabel}\n` +
-                    (options.heading ? `### ${options.heading}\n` : "") +
                     `-# ${options.participants} tracked, ` +
                     `${formatMinutes(options.totalMinutes)} between them`
             )

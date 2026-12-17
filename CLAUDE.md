@@ -843,14 +843,20 @@ beside the old copy, which the bot has no record of. Every row is on one card wi
 25 to stay under the 4000 character limit, and a single page draws no paging row. A name that
 cannot be fetched falls back to a mention, which the client default keeps from pinging.
 
-**The log carries Community and Appeals beneath the minutes.** One container per department
-(`departmentLogContainer`, `render/leaderboardLog.ts`), each in its department's colour from its
-shield emoji (`DEPARTMENT_COLOUR`, kept out of `COLOUR` because it is no state and carries no mark),
-never a column beside the minutes: a ticket and
-a minute measure different things and one table would rank them against each other. Each lists
-everybody in the department now plus anybody who took part that week and has since left it, ranked by
+**The log carries Community and Appeals beside the minutes, as one record in three cards.** Once either
+is counted, `leaderboardLogMessage` (`render/leaderboardLog.ts`) draws the title and week once, as text
+above the cards rather than inside Moderation's, then a card per department in one shape: emoji and
+name, a summary line ("12 tracked, 2833 minutes between them", "4 tracked, 5 tickets between them"), a
+divider, the rows, one footnote. Each card wears its department's colour from its shield emoji
+(`DEPARTMENT_COLOUR`, kept out of `COLOUR` because it is no state and carries no mark), Moderation red
+included. An earlier cut put a Moderation heading inside the gold minutes card with yellow and green
+cards under it, and read as three unrelated posts. With neither counted the log is still the single
+`leaderboardCard`. Minutes rows come from `leaderboardRowLine`, the public card's own. Counts are never
+a column beside the minutes: a ticket and a minute measure different things and one table would rank
+them against each other. Each department lists
+everybody in it now plus anybody who took part that week and has since left it, ranked by
 `rankByCount` (`domain/participation.ts`), ties sharing a rank, zeros last; a week of zeros says so in
-one line. The subtext states what is counted, channels somebody sent at least one message in, and
+one line. The footnote states what is counted, channels somebody sent at least one message in, and
 never "handled": the bot cannot tell who resolved anything. Unset role, no section; count off, "Not counted." The public leaderboard
 stays Moderation's.
 
