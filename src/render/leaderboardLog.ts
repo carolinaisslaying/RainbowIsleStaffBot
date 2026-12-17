@@ -1,6 +1,6 @@
 import { ContainerBuilder } from "discord.js";
 import { separator, text } from "./cards.js";
-import { COLOUR } from "./theme.js";
+import { DEPARTMENT_COLOUR } from "./theme.js";
 import { DEPARTMENT_EMOJI, EMOJI } from "./emoji.js";
 import { DEPARTMENT_LABEL } from "../domain/departments.js";
 import type { CountedDepartment } from "../domain/participation.js";
@@ -41,9 +41,9 @@ const EMPTY: Record<CountedDepartment, string> = {
  * leaderboard, and ticket and appeal counts have no public version, so a lock
  * beside one would mark a secret that does not exist.
  *
- * One container per department, in the minutes card's colour, so the log reads
- * as one record in three parts. Kept apart from the minutes rather than as a
- * column beside them: a ticket and a minute measure different things, and one
+ * One container per department, in that department's colour, so each section
+ * says whose figures it holds before anybody reads the heading. Kept apart
+ * from the minutes rather than as a column beside them: a ticket and a minute measure different things, and one
  * table would rank them against each other.
  */
 export function departmentLogContainer(section: DepartmentLogSection): ContainerBuilder {
@@ -51,7 +51,7 @@ export function departmentLogContainer(section: DepartmentLogSection): Container
         `### ${DEPARTMENT_EMOJI[section.department]} ${DEPARTMENT_LABEL[section.department]}\n` +
         `-# ${MEANING[section.department]}`;
     const container = new ContainerBuilder()
-        .setAccentColor(COLOUR.standings)
+        .setAccentColor(DEPARTMENT_COLOUR[section.department])
         .addTextDisplayComponents(text(heading))
         .addSeparatorComponents(separator());
 

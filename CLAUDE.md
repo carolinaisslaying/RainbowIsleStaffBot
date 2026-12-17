@@ -844,7 +844,9 @@ beside the old copy, which the bot has no record of. Every row is on one card wi
 cannot be fetched falls back to a mention, which the client default keeps from pinging.
 
 **The log carries Community and Appeals beneath the minutes.** One container per department
-(`departmentLogContainer`, `render/leaderboardLog.ts`), never a column beside the minutes: a ticket and
+(`departmentLogContainer`, `render/leaderboardLog.ts`), each in its department's colour from its
+shield emoji (`DEPARTMENT_COLOUR`, kept out of `COLOUR` because it is no state and carries no mark),
+never a column beside the minutes: a ticket and
 a minute measure different things and one table would rank them against each other. Each lists
 everybody in the department now plus anybody who took part that week and has since left it, ranked by
 `rankByCount` (`domain/participation.ts`), ties sharing a rank, zeros last; a week of zeros says so in

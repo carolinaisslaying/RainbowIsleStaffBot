@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rankByCount } from "../src/domain/participation.js";
+import { DEPARTMENT_COLOUR } from "../src/render/theme.js";
 import { departmentLogContainer, type CountRowView } from "../src/render/leaderboardLog.js";
 
 const row = (rank: number, label: string, count: number, extra: Partial<CountRowView> = {}): CountRowView => ({
@@ -49,6 +50,13 @@ describe("a department's section of the log", () => {
         const text = body({ department: "appeals", counted: true, rows: [row(1, "Mo", 0)] });
         expect(text).toContain("Nobody in Appeals took part in an appeal this week.");
         expect(text).not.toContain("**Mo**");
+    });
+
+    it("wears the department's own colour", () => {
+        const accent = (department: "community" | "appeals") =>
+            departmentLogContainer({ department, counted: true, rows: [] }).toJSON().accent_color;
+        expect(accent("community")).toBe(DEPARTMENT_COLOUR.community);
+        expect(accent("appeals")).toBe(DEPARTMENT_COLOUR.appeals);
     });
 
     it("says a count that is off is not counted, never a zero", () => {

@@ -9,6 +9,20 @@
  * Colour never carries meaning alone. Each of these pairs with wording or a
  * figure that says the same thing.
  */
+/**
+ * Each department's own colour, taken from its shield emoji: Moderation red,
+ * Community yellow, Appeals green. Kept out of COLOUR on purpose. Those are
+ * states and each carries a mark; these say whose figures a section holds,
+ * and appear only on the leaderboard log's Community and Appeals sections,
+ * where green means Appeals and not approved. Moderation's minutes keep the
+ * standings gold, because red on a ranking reads as everybody below target.
+ */
+export const DEPARTMENT_COLOUR = {
+    moderation: 0xf23f3f,
+    community: 0xf5f949,
+    appeals: 0x66f948
+} as const;
+
 export const COLOUR = {
     /** Personal data: rings, exports, timezone. */
     personal: 0x9d7cff,
